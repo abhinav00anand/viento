@@ -28,7 +28,7 @@ import httpx
 # Client Configuration
 # ---------------------------------------------------------------------------
 
-BASE_URL = os.environ.get("VIENTO_BASE_URL", "https://viento.onrender.com")
+BASE_URL = os.environ.get("VIENTO_BASE_URL", "http://localhost:8000")
 API_KEY = os.environ.get("VIENTO_API_KEY", "")
 
 if not API_KEY:
@@ -112,7 +112,7 @@ def chat_completion_sync(model: str, prompt: str) -> Optional[str]:
     payload = {
         "model": model,
         "messages": [
-            {"role": "system", "content": "You are a concise and helpful assistant."},
+            {"role": "system", "content": "You are a helpful assistant."},
             {"role": "user", "content": prompt},
         ],
         "stream": False,

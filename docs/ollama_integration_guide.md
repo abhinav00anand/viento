@@ -17,8 +17,8 @@ This document provides complete instructions for pairing the **Viento SDK** (`vi
  └───────────────┼─────────────────────────────────────────┘
                  │ Outbound WSS /ws/runtime
                  ▼
-      [ Viento Cloud Server ]
-   (https://viento.onrender.com)
+      [ Viento Gateway Server ]
+       (http://localhost:8000)
 ```
 
 ---
@@ -77,7 +77,7 @@ viento pull llama3.1:8b
 Boot the Viento runtime bound to Ollama:
 
 ```bash
-viento run --backend ollama --server https://viento.onrender.com
+viento run --backend ollama --server http://localhost:8000
 ```
 
 Output:
@@ -85,7 +85,7 @@ Output:
 ┌─────────────────────────────────────────────────────────────┐
 │                 VIENTO LOCAL RUNTIME ONLINE                 │
 │                                                             │
-│  Server Target : https://viento.onrender.com               │
+│  Server Target : http://localhost:8000                     │
 │  Backend Engine: Ollama (http://localhost:11434)           │
 │  Discovered    : llama3.1:8b, qwen2.5:7b                    │
 │                                                             │

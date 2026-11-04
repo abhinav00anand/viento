@@ -9,9 +9,10 @@ log tailing, version reporting, model weight pulling, and runtime shutdown.
 import asyncio
 import json
 import os
+import secrets
 import sys
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import click
 import httpx
@@ -31,7 +32,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from viento.backends import get_backend_adapter
-from viento.config.defaults import apply_env_overrides
+from viento.config.defaults import apply_env_overrides, normalize_server_url
 from viento.config.loader import ConfigManager, VientoConfig
 from viento.connection.manager import ConnectionManager
 from viento.scheduler.scheduler import JobScheduler
@@ -70,13 +71,23 @@ def init_command(force: bool):
     default_cfg = VientoConfig()
     config_mgr.save_config(default_cfg)
 
+    gateway_display = (
+        f"[cyan]{default_cfg.server_url}[/cyan]"
+        if default_cfg.server_url
+        else "[yellow](not configured - set via 'viento config set server_url <url>')[/yellow]"
+    )
+
     console.print(
         Panel.fit(
             "[bold green]✔ VIENTO INITIALIZED SUCCESSFULLY[/bold green]\n\n"
             f"[dim]Config Path:[/dim] [yellow]{cfg_file}[/yellow]\n"
             f"[dim]Logs Directory:[/dim] [yellow]{config_mgr.logs_dir}[/yellow]\n"
-            f"[dim]Gateway Server:[/dim] [cyan]{default_cfg.server_url}[/cyan]\n"
-            f"[dim]Ollama Endpoint:[/dim] [cyan]{default_cfg.ollama_url}[/cyan]",
+            f"[dim]Gateway Server:[/dim] {gateway_display}\n"
+            f"[dim]Ollama Endpoint:[/dim] [cyan]{default_cfg.ollama_url}[/cyan]\n\n"
+            "[dim]Quickstart Next Steps:[/dim]\n"
+            "  1. Start self-hosted gateway:  [bold white]viento serve[/bold white]\n"
+            "  2. Or configure remote gateway: [bold white]viento config set server_url ws://<gateway-host>/ws/runtime[/bold white]\n"
+            "  3. Boot edge worker runtime:   [bold white]viento run[/bold white]",
             border_style="green",
         )
     )
@@ -155,13 +166,44 @@ def logs_command(lines: int):
 @click.option("--vllm-url", type=str, help="Override local vLLM API URL.")
 @click.option("--llamacpp-url", type=str, help="Override local llama.cpp API URL.")
 @click.option("--concurrency", "-c", type=int, help="Override maximum job concurrency.")
-@click.option("--bootstrap-key", "-k", type=str, help="Runtime bootstrap authentication key.")
 @click.option(
     "--name",
     "--node-name",
     type=str,
     default=None,
     help="Override node name (default: machine-unique ID).",
+)
+@click.option(
+    "--standalone",
+    is_flag=True,
+    default=False,
+    help="Launch local gateway + Cloudflare tunnel + edge worker in 1 command.",
+)
+@click.option(
+    "--tunnel",
+    is_flag=False,
+    flag_value="cloudflare",
+    default=None,
+    help="Launch managed Cloudflare Quick Tunnel (*.trycloudflare.com).",
+)
+@click.option(
+    "--gateway-port",
+    type=int,
+    default=8000,
+    show_default=True,
+    help="Local port for in-process gateway when running standalone.",
+)
+@click.option(
+    "--api-key",
+    type=str,
+    default=None,
+    help="Master consumer API key for public OpenAI endpoint.",
+)
+@click.option(
+    "--auto-install-tunnel",
+    is_flag=True,
+    default=False,
+    help="Automatically download cloudflared binary if missing.",
 )
 def run_command(
     server: Optional[str],
@@ -170,8 +212,12 @@ def run_command(
     vllm_url: Optional[str],
     llamacpp_url: Optional[str],
     concurrency: Optional[int],
-    bootstrap_key: Optional[str],
     name: Optional[str],
+    standalone: bool = False,
+    tunnel: Optional[str] = None,
+    gateway_port: int = 8000,
+    api_key: Optional[str] = None,
+    auto_install_tunnel: bool = False,
 ):
     """Boot local runtime, connect to WSS gateway, perform handshake, and process jobs."""
     # Centralized configuration loading with explicit precedence:
@@ -179,8 +225,100 @@ def run_command(
     cfg = config_mgr.load_config()
     cfg = apply_env_overrides(cfg)
 
-    if server:
-        cfg.server_url = server
+    is_standalone = bool(standalone or tunnel)
+    use_tunnel = bool(tunnel or standalone)
+    master_key = None
+    server_cfg = None
+
+    if is_standalone:
+        # Check server optional dependencies
+        try:
+            import fastapi  # noqa: F401
+            import uvicorn  # noqa: F401
+        except (ImportError, Exception):
+            console.print(
+                Panel(
+                    "[bold red]Error: Standalone mode requires optional server dependencies.[/bold red]\n\n"
+                    "The Viento Server Gateway requires optional server components.\n\n"
+                    "[bold white]To install all server dependencies, run:[/bold white]\n"
+                    '  [bold cyan]pip install "viento\\[server]"[/bold cyan]\n'
+                    "  or: [cyan]pip install uvicorn fastapi[/cyan]",
+                    title="[bold red]Missing Server Dependencies[/bold red]",
+                    border_style="red",
+                )
+            )
+            sys.exit(1)
+
+        master_key = api_key or os.getenv("VIENTO_API_KEY") or f"vnt_live_{secrets.token_hex(16)}"
+        boot_key = os.getenv("VIENTO_BOOTSTRAP_KEY") or f"vnt_boot_{secrets.token_hex(16)}"
+
+        from viento.server.config import ServerConfig
+
+        server_cfg = ServerConfig(
+            host="127.0.0.1",
+            port=gateway_port,
+            master_api_key=master_key,
+            bootstrap_key=boot_key,
+            worker_timeout=45.0,
+            job_timeout=120.0,
+        )
+        cfg.server_url = f"ws://127.0.0.1:{gateway_port}/ws/runtime"
+        cfg.http_url = f"http://127.0.0.1:{gateway_port}"
+        cfg.bootstrap_key = boot_key
+
+    # Server URL resolution & scheme normalization
+    raw_server = server or cfg.server_url
+    if raw_server:
+        if "onrender.com" in raw_server.lower():
+            console.print(
+                Panel(
+                    "[bold red]Error: Legacy Render gateway URL detected in configuration.[/bold red]\n\n"
+                    f"The URL '[yellow]{raw_server}[/yellow]' is decommissioned and no longer supported.\n"
+                    "Please configure a valid self-hosted or dedicated server gateway URL:\n\n"
+                    "  1. CLI option:        [bold white]viento run --server ws://localhost:8000/ws/runtime[/bold white]\n"
+                    "  2. Environment var:   [bold white]export VIENTO_SERVER_URL=\"ws://localhost:8000/ws/runtime\"[/bold white]\n"
+                    "  3. Configuration:     [bold white]viento config set server_url ws://localhost:8000/ws/runtime[/bold white]\n"
+                    "  4. Self-hosted:       [bold white]viento serve --port 8000[/bold white]",
+                    title="[bold red]Decommissioned Gateway URL[/bold red]",
+                    border_style="red",
+                )
+            )
+            sys.exit(1)
+        try:
+            ws_url, http_url = normalize_server_url(raw_server)
+            cfg.server_url = ws_url
+            if not cfg.http_url or server:
+                cfg.http_url = http_url
+        except ValueError as exc:
+            console.print(
+                Panel(
+                    f"[bold red]Error: Invalid server URL provided:[/bold red] [yellow]{raw_server}[/yellow]\n\n"
+                    f"[dim]{exc}[/dim]\n"
+                    "Supported schemes: [bold white]ws://, wss://, http://, https://[/bold white]",
+                    title="[bold red]Invalid Gateway URL[/bold red]",
+                    border_style="red",
+                )
+            )
+            sys.exit(1)
+
+    # Strict server URL validation
+    if not cfg.server_url or not cfg.server_url.strip():
+        console.print(
+            Panel(
+                "[bold red]Error: No Viento Server Gateway URL specified.[/bold red]\n\n"
+                "A gateway URL is required to connect this worker node to the mesh network.\n"
+                "Please provide a server gateway URL using one of the following methods:\n\n"
+                "  1. [bold white]CLI option:[/bold white]        viento run --server wss://<gateway-host>/ws/runtime\n"
+                "  2. [bold white]Environment variable:[/bold white] export VIENTO_SERVER_URL=\"wss://<gateway-host>/ws/runtime\"\n"
+                "  3. [bold white]Configuration file:[/bold white]   viento config set server_url wss://<gateway-host>/ws/runtime\n"
+                "  4. [bold white]Self-hosted gateway:[/bold white]  viento serve --port 8000\n"
+                "                            (then connect: viento run --server ws://localhost:8000/ws/runtime)",
+                title="[bold red]Missing Server URL[/bold red]",
+                border_style="red",
+            )
+        )
+        sys.exit(1)
+
     if backend:
         cfg.model_backend = backend.lower()
     if ollama_url:
@@ -191,8 +329,11 @@ def run_command(
         cfg.llamacpp_url = llamacpp_url
     if concurrency:
         cfg.max_concurrency = concurrency
-    if bootstrap_key:
-        cfg.bootstrap_key = bootstrap_key
+    # Bootstrap key is read from VIENTO_BOOTSTRAP_KEY env var only (never CLI flag,
+    # which would expose it in `ps` output to other local users).
+    env_bk = config_mgr.get_bootstrap_key()
+    if env_bk:
+        cfg.bootstrap_key = env_bk
     if name:
         cfg.node_name = name
 
@@ -240,12 +381,14 @@ def run_command(
     # Attach event handlers
     def on_handshake(api_key: str, session_id: str, ttl: float):
         ttl_minutes = int(ttl // 60)
+        # Mask the key in terminal output — it lands in redirected logs otherwise.
+        masked_key = api_key[:8] + "..." + api_key[-4:] if len(api_key) > 12 else "***"
         panel_content = (
             f"[bold green]✔ HANDSHAKE SUCCESSFUL[/bold green]\n\n"
             f"[bold yellow]Session ID:[/bold yellow] {session_id}\n"
-            f"[bold yellow]Temporary API Key (1-Hour):[/bold yellow] [bold white on blue] {api_key} [/bold white on blue]\n"
+            f"[bold yellow]Temporary API Key:[/bold yellow] [bold white on blue] {masked_key} [/bold white on blue]\n"
             f"[bold yellow]Key Expiry TTL:[/bold yellow] {ttl_minutes} minutes ({int(ttl)} seconds)\n"
-            f"[dim]Use this key to authenticate client SDK calls during this session.[/dim]"
+            f"[dim]Key is available in process memory only (not written to disk).[/dim]"
         )
         console.print(
             Panel(
@@ -262,24 +405,121 @@ def run_command(
     conn_mgr.on_embedding_received_callback = lambda envelope: asyncio.create_task(
         scheduler.submit_job(envelope)
     )
-    # BUG-5 FIX: cancel_job is SYNC not async — do not wrap in asyncio.create_task
+    # cancel_job is synchronous; execute directly without task creation
     conn_mgr.on_job_cancel_callback = scheduler.cancel_job
 
     async def main_loop():
+        server_instance = None
+        server_task = None
+        tunnel_inst = None
+
+        if is_standalone:
+            import uvicorn
+
+            from viento.server.app import create_app
+
+            app = create_app(server_cfg)
+            server_instance = uvicorn.Server(
+                uvicorn.Config(
+                    app,
+                    host="127.0.0.1",
+                    port=gateway_port,
+                    log_level="warning",
+                )
+            )
+            server_task = asyncio.create_task(server_instance.serve())
+            while not server_instance.started:
+                if server_task.done():
+                    exc = server_task.exception()
+                    if exc:
+                        raise exc
+                    return
+                await asyncio.sleep(0.05)
+
+            if use_tunnel:
+                from viento.tunnel.banner import print_standalone_banner
+                from viento.tunnel.cloudflare import CloudflareTunnel
+
+                tunnel_inst = CloudflareTunnel(
+                    local_port=gateway_port,
+                    local_host="127.0.0.1",
+                    auto_install=auto_install_tunnel,
+                )
+                tunnel_info = await tunnel_inst.start()
+                discovered_models: List[str] = []
+                try:
+                    discovered_models = [m.id for m in backend.list_models()]
+                except Exception:
+                    pass
+                print_standalone_banner(
+                    tunnel_info=tunnel_info,
+                    api_key=master_key or "",
+                    models=discovered_models,
+                    backend_name=backend.name(),
+                )
+            else:
+                console.print(
+                    Panel(
+                        f"[bold green]Standalone Gateway Active:[/bold green] [cyan]http://127.0.0.1:{gateway_port}[/cyan]\n"
+                        f"[bold green]OpenAI Base URL:[/bold green] [cyan]http://127.0.0.1:{gateway_port}/v1[/cyan]\n"
+                        f"[bold yellow]Master API Key:[/bold yellow] [white]{master_key}[/white]",
+                        title="[bold green]🚀 VIENTO STANDALONE GATEWAY[/bold green]",
+                        border_style="green",
+                    )
+                )
+
         await scheduler.start()
         connection_task = asyncio.create_task(conn_mgr.start())
 
         try:
-            with console.status(
-                "[bold cyan]Runtime active & listening for incoming inference jobs...[/bold cyan]"
-            ):
+            status_text = (
+                "[bold cyan]Standalone runtime active & listening for incoming inference jobs...[/bold cyan]"
+                if is_standalone
+                else "[bold cyan]Runtime active & listening for incoming inference jobs...[/bold cyan]"
+            )
+            with console.status(status_text):
                 while True:
-                    await asyncio.sleep(1.0)
+                    watch_tasks = {connection_task}
+                    if server_task:
+                        watch_tasks.add(server_task)
+                    done, _ = await asyncio.wait(
+                        watch_tasks, timeout=1.0, return_when=asyncio.FIRST_COMPLETED
+                    )
+                    if done:
+                        for d in done:
+                            exc = d.exception()
+                            if exc:
+                                console.print(
+                                    f"\n[bold red]Task exited with error: {exc}[/bold red]"
+                                )
+                            else:
+                                console.print(
+                                    "\n[bold red]Runtime component exited unexpectedly.[/bold red]"
+                                )
+                        await scheduler.stop()
+                        sys.exit(1)
         except (KeyboardInterrupt, asyncio.CancelledError):
             console.print("\n[bold yellow]Shutting down runtime node...[/bold yellow]")
+        finally:
+            if tunnel_inst:
+                await tunnel_inst.stop()
+            if server_instance:
+                server_instance.should_exit = True
             await scheduler.stop()
             await conn_mgr.stop()
             connection_task.cancel()
+            if server_task:
+                server_task.cancel()
+            try:
+                await connection_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            if server_task:
+                try:
+                    await server_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            config_mgr.update_runtime_state(status="stopped", active_api_key=None, pid=None)
             console.print("[bold green]Runtime stopped cleanly.[/bold green]")
 
     try:
@@ -506,18 +746,33 @@ def doctor_command():
         table.add_row("GPU Hardware", "[yellow]⚠ WARN[/yellow]", gpu_info)
 
     # 4. Cloud Connectivity
-    http_url = f"{cfg.http_url.rstrip('/')}/healthz"
-    try:
-        with httpx.Client(timeout=4.0) as client:
-            r = client.get(http_url)
-            if r.status_code == 200:
-                table.add_row(
-                    "Cloud Gateway", "[green]✔ PASS[/green]", f"Reachable at {cfg.http_url}"
-                )
-            else:
-                table.add_row("Cloud Gateway", "[yellow]⚠ WARN[/yellow]", f"HTTP {r.status_code}")
-    except Exception as e:
-        table.add_row("Cloud Gateway", "[red]✖ FAIL[/red]", f"Cannot connect to cloud: {e}")
+    effective_http_url = cfg.http_url
+    if not effective_http_url and cfg.server_url and "onrender.com" not in cfg.server_url.lower():
+        try:
+            _, derived_http = normalize_server_url(cfg.server_url)
+            effective_http_url = derived_http
+        except Exception:
+            effective_http_url = ""
+
+    if not effective_http_url or "onrender.com" in effective_http_url.lower():
+        table.add_row(
+            "Cloud Gateway",
+            "[yellow]UNCONFIGURED (Set VIENTO_SERVER_URL)[/yellow]",
+            "No gateway URL configured (run 'viento config set server_url <url>' or export VIENTO_SERVER_URL)",
+        )
+    else:
+        http_url = f"{effective_http_url.rstrip('/')}/healthz"
+        try:
+            with httpx.Client(timeout=4.0) as client:
+                r = client.get(http_url)
+                if r.status_code == 200:
+                    table.add_row(
+                        "Cloud Gateway", "[green]✔ PASS[/green]", f"Reachable at {effective_http_url}"
+                    )
+                else:
+                    table.add_row("Cloud Gateway", "[yellow]⚠ WARN[/yellow]", f"HTTP {r.status_code}")
+        except Exception as e:
+            table.add_row("Cloud Gateway", "[red]✖ FAIL[/red]", f"Cannot connect to cloud: {e}")
 
     console.print(table)
 
@@ -576,15 +831,70 @@ def config_set(key: str, value: str):
 
     old_val = cfg_dict[key]
     new_val: Any = value
-    if isinstance(old_val, int):
-        new_val = int(value)
+    if isinstance(old_val, bool):
+        val_lower = value.strip().lower()
+        if val_lower in ("true", "1", "yes", "on"):
+            new_val = True
+        elif val_lower in ("false", "0", "no", "off"):
+            new_val = False
+        else:
+            console.print(
+                f"[bold red]Invalid boolean value '{value}' for key '{key}'. Expected true/false.[/bold red]"
+            )
+            return
+    elif isinstance(old_val, int):
+        try:
+            new_val = int(value)
+        except ValueError:
+            console.print(f"[bold red]Invalid integer value '{value}' for key '{key}'.[/bold red]")
+            return
     elif isinstance(old_val, float):
-        new_val = float(value)
-    elif isinstance(old_val, bool):
-        new_val = value.lower() in ("true", "1", "yes")
+        try:
+            new_val = float(value)
+        except ValueError:
+            console.print(f"[bold red]Invalid float value '{value}' for key '{key}'.[/bold red]")
+            return
 
-    config_mgr.update_config(**{key: new_val})
-    console.print(f"[bold green]✔ Config updated:[/bold green] {key} = [yellow]{new_val}[/yellow]")
+    if key == "server_url":
+        clean_val = str(new_val).strip()
+        if clean_val:
+            if "onrender.com" in clean_val.lower():
+                console.print(
+                    f"[bold red]Cannot set server_url: '{clean_val}' points to decommissioned Render gateway.[/bold red]"
+                )
+                return
+            try:
+                ws_url, http_url = normalize_server_url(clean_val)
+                cfg.server_url = ws_url
+                if http_url:
+                    cfg.http_url = http_url
+            except ValueError as e:
+                console.print(f"[bold red]Invalid server URL '{clean_val}': {e}[/bold red]")
+                return
+        else:
+            cfg.server_url = ""
+            cfg.http_url = ""
+    elif key == "http_url":
+        clean_val = str(new_val).strip()
+        if clean_val:
+            if "onrender.com" in clean_val.lower():
+                console.print(
+                    f"[bold red]Cannot set http_url: '{clean_val}' points to decommissioned Render gateway.[/bold red]"
+                )
+                return
+            try:
+                _, http_url = normalize_server_url(clean_val)
+                cfg.http_url = http_url
+            except ValueError as e:
+                console.print(f"[bold red]Invalid HTTP URL '{clean_val}': {e}[/bold red]")
+                return
+        else:
+            cfg.http_url = ""
+    else:
+        setattr(cfg, key, new_val)
+
+    config_mgr.save_config(cfg)
+    console.print(f"[bold green]✔ Config updated:[/bold green] {key} = [yellow]{getattr(cfg, key)}[/yellow]")
 
 
 # -----------------------------------------------------------------------------
@@ -714,6 +1024,16 @@ def stop_command(force: bool):
         console.print(f"[bold red]Failed to stop process {pid}: {exc}[/bold red]")
     finally:
         config_mgr.update_runtime_state(status="stopped", active_api_key=None, pid=None)
+
+# -----------------------------------------------------------------------------
+# Register Server Gateway Commands (serve, gateway)
+# -----------------------------------------------------------------------------
+try:
+    from viento.server.cli import register_server_commands
+
+    register_server_commands(cli)
+except Exception:
+    pass
 
 
 if __name__ == "__main__":

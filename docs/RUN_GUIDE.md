@@ -58,14 +58,32 @@ This document provides complete, step-by-step instructions for installing, confi
 
 The Cloud Control Plane receives HTTP inference requests from users, mints temporary cryptographic keys, and dispatches requests across active WebSocket worker sessions.
 
+### Starting the Gateway Server:
+
+Install server extras and launch the control plane:
+```bash
+# Install server dependencies
+pip install "viento[server]"
+
+# Option A: Local Gateway (default: 127.0.0.1:8000)
+viento serve --port 8000
+
+# Option B: Public Gateway with Cloudflare Quick Tunnel (*.trycloudflare.com)
+viento serve --port 8000 --tunnel
+
+# Option C: Instant 1-Command GPU Sharing (Gateway + Tunnel + Worker)
+viento run --standalone
+```
+
 ### Gateway Endpoints & Connectivity:
 
-Viento connects out-of-the-box to the live managed Cloud Control Plane at `https://viento.onrender.com`:
-- **Interactive Swagger Docs**: `https://viento.onrender.com/docs`
-- **ReDoc Documentation**: `https://viento.onrender.com/redoc`
-- **Health Probe**: `GET https://viento.onrender.com/healthz` (Returns active runtime count)
-- **Node WebSocket Gateway**: `wss://viento.onrender.com/ws/runtime`
-- **OpenAI-Compatible Chat Completions**: `POST https://viento.onrender.com/v1/chat/completions`
+Viento connects to the Viento Gateway (local `http://localhost:8000` or dedicated host):
+- **Interactive Swagger Docs**: `http://localhost:8000/docs`
+- **ReDoc Documentation**: `http://localhost:8000/redoc`
+- **Health Probe**: `GET http://localhost:8000/healthz` (Returns active runtime count)
+- **Node WebSocket Gateway**: `ws://localhost:8000/ws/runtime`
+- **OpenAI-Compatible Chat Completions**: `POST http://localhost:8000/v1/chat/completions`
+- **OpenAI-Compatible Embeddings**: `POST http://localhost:8000/v1/embeddings`
 
 To connect to a custom private relay or enterprise cluster:
 ```bash
@@ -115,7 +133,7 @@ export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>
 viento run --server ws://localhost:10000/ws/runtime
 
 # Or connect to production cloud mesh:
-# viento run --server wss://viento.onrender.com/ws/runtime
+# viento run --server ws://localhost:8000/ws/runtime
 ```
 
 ### Node Authentication Banner:
@@ -205,7 +223,7 @@ print(studio.run("""
 git clone https://github.com/abhinav00anand/viento.git
 cd viento
 pip install -e .
-viento run --server wss://viento.onrender.com/ws/runtime
+viento run --server ws://localhost:8000/ws/runtime
 """))
 
 # 4. Stop Studio when finished to conserve credits

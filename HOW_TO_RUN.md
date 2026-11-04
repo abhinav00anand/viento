@@ -4,33 +4,73 @@ Welcome to the operator and execution guide for **Viento & Viento**. This docume
 
 ---
 
-## 🌐 Live Mesh Network Endpoints
+## 🌐 Mesh Network Gateway Endpoints
 
-Viento is deployed and running live on the cloud:
+Viento connects to a Viento Gateway (self-hosted or dedicated instance):
 
-| Component | Live Production URL | Purpose |
+| Component | Default Local / Gateway URL | Purpose |
 | :--- | :--- | :--- |
-| **OpenAI Chat Endpoint** | `POST https://viento.onrender.com/v1/chat/completions` | Direct HTTP / cURL chat completion endpoint |
-| **SDK Base URL** | `https://viento.onrender.com/v1` | `base_url` for OpenAI Python/Node SDKs |
-| **Models Discovery** | `GET https://viento.onrender.com/v1/models` | List active models across all connected mesh nodes |
-| **Interactive Docs** | `https://viento.onrender.com/docs` | Swagger UI for exploring and testing API endpoints |
-| **Health Probe** | `https://viento.onrender.com/healthz` | Cluster status & count of connected runtime nodes |
-| **WebSocket Mesh Tunnel** | `wss://viento.onrender.com/ws/runtime` | Endpoint that local & cloud GPU worker nodes connect to |
+| **OpenAI Chat Endpoint** | `POST http://localhost:8000/v1/chat/completions` | Direct HTTP / cURL chat completion endpoint |
+| **SDK Base URL** | `http://localhost:8000/v1` | `base_url` for OpenAI Python/Node SDKs |
+| **Models Discovery** | `GET http://localhost:8000/v1/models` | List active models across all connected mesh nodes |
+| **Interactive Docs** | `http://localhost:8000/docs` | Swagger UI for exploring and testing API endpoints |
+| **Health Probe** | `http://localhost:8000/healthz` | Cluster status & count of connected runtime nodes |
+| **WebSocket Mesh Tunnel** | `ws://localhost:8000/ws/runtime` | Endpoint that local & cloud GPU worker nodes connect to |
 
 ---
 
-## ⚡ Quickstart: Connect an Edge Node in 3 Steps
+## ⚡ Step 0: Starting the Gateway or Instant GPU Sharing
 
-If you want to contribute compute (local GPU, CPU, or cloud instance) to the live Viento mesh:
+Viento provides two production modes to fit your workflow:
 
-### Step 1: Install Viento SDK
+### Mode 1: Instant 1-Command GPU Sharing (`viento run --standalone` or `--tunnel`)
+Share your local GPU instantly with teammates or apps across the internet with zero server setup:
+```bash
+# 1. Install Viento with server dependencies
+pip install -e ".[server]"
+
+# 2. Boot in-process gateway + Cloudflare Quick Tunnel + edge worker in 1 command
+viento run --standalone
+# or shortcut:
+viento run --tunnel
+```
+Viento will:
+- Spin up an in-process gateway and auto-generate a secure API key (`vnt_live_<hex>`)
+- Automatically launch a managed Cloudflare Quick Tunnel (`https://<subdomain>.trycloudflare.com`)
+- Connect your local GPU worker to the mesh and output ready-to-use cURL / OpenAI API commands
+
+---
+
+### Mode 2: Dedicated Central Gateway (`viento serve` / `viento gateway`)
+Run a central control plane server for multiple edge GPU workers:
+```bash
+# Start local gateway (default: 127.0.0.1:8000)
+viento serve --port 8000
+
+# Start gateway with public Cloudflare Quick Tunnel:
+viento serve --port 8000 --tunnel
+
+# Start production gateway with master API key and bootstrap authentication:
+viento serve \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --api-key "vnt_live_prod_master_key" \
+    --bootstrap-key "vnt_boot_cluster_secret"
+```
+
+---
+
+## ⚡ Step 1: Install Viento SDK
 ```bash
 # Clone the repository
 git clone https://github.com/abhinav00anand/viento.git
 cd viento
 
-# Install the lightweight SDK in editable mode
+# Install the lightweight worker SDK:
 pip install -e .
+
+# Or install with server gateway capabilities:
+pip install -e ".[server]"
 ```
 
 Verify installation:
@@ -75,20 +115,20 @@ python -m vllm.entrypoints.openai.api_server \
 
 ### Step 3: Run the Edge Worker Node
 
-Connect your node to the live production mesh at `viento.onrender.com`:
+Connect your node to the gateway mesh (e.g. `http://localhost:8000` or your remote gateway):
 
 ```bash
 # Export the cluster bootstrap key (contact cluster admin or use your configured secret)
 export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>
 
-# Connect to the live mesh
-viento run --server wss://viento.onrender.com/ws/runtime
+# Connect to the gateway (or use VIENTO_SERVER_URL)
+viento run --server ws://localhost:8000/ws/runtime
 ```
 
 *(On Windows PowerShell)*:
 ```powershell
 $env:VIENTO_BOOTSTRAP_KEY="<your-bootstrap-key>"
-viento run --server wss://viento.onrender.com/ws/runtime
+viento run --server ws://localhost:8000/ws/runtime
 ```
 
 Upon connection, Viento discovers your local models and prints your session banner:
@@ -99,7 +139,7 @@ Upon connection, Viento discovers your local models and prints your session bann
 ║  Session ID  : vnt_sess_7a3d12c8                            ║
 ║  API Key     : vnt_tmp_9e8f1b2c4d5a... (1-hour TTL)         ║
 ║  Models      : llama3:latest, qwen2.5:0.5b                  ║
-║  Gateway     : wss://viento.onrender.com/ws/runtime          ║
+║  Gateway     : ws://localhost:8000/ws/runtime                ║
 ║  Status      : 🟢 Online — ready for streaming inference    ║
 ╚══════════════════════════════════════════════════════════════╝
 ```
@@ -108,15 +148,15 @@ Upon connection, Viento discovers your local models and prints your session bann
 
 ## 📡 Querying the Live Mesh (OpenAI Compatible)
 
-Once your worker is connected, anyone with your session key (or cluster API key) can send inference queries through `https://viento.onrender.com/v1`:
+Once your worker is connected, anyone with your session key (or cluster API key) can send inference queries through `http://localhost:8000/v1`:
 
 ### 1. Python OpenAI SDK
 ```python
 from openai import OpenAI
 
-# Point client directly to the live Viento gateway
+# Point client directly to the Viento gateway
 client = OpenAI(
-    base_url="https://viento.onrender.com/v1",
+    base_url="http://localhost:8000/v1",
     api_key="vnt_tmp_YOUR_SESSION_KEY"  # Or your cluster API key
 )
 
@@ -124,7 +164,7 @@ client = OpenAI(
 stream = client.chat.completions.create(
     model="llama3:latest",
     messages=[
-        {"role": "system", "content": "You are a concise, helpful AI assistant."},
+        {"role": "system", "content": "You are a helpful assistant."}
         {"role": "user", "content": "Explain quantum computing in 2 sentences."}
     ],
     stream=True,
@@ -140,7 +180,7 @@ print()
 
 ### 2. cURL (Streaming Server-Sent Events)
 ```bash
-curl -N https://viento.onrender.com/v1/chat/completions \
+curl -N http://localhost:8000/v1/chat/completions \
   -H "Authorization: Bearer vnt_tmp_YOUR_SESSION_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -154,7 +194,7 @@ curl -N https://viento.onrender.com/v1/chat/completions \
 
 ### 3. List Available Models Across the Mesh
 ```bash
-curl https://viento.onrender.com/v1/models \
+curl http://localhost:8000/v1/models \
   -H "Authorization: Bearer vnt_tmp_YOUR_SESSION_KEY"
 ```
 
@@ -185,7 +225,7 @@ You can run worker nodes on free or low-cost cloud GPUs in just a few minutes.
    cd viento
    pip install -e .
    export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>
-   viento run --server wss://viento.onrender.com/ws/runtime
+   viento run --server ws://localhost:8000/ws/runtime
    ```
 
 ### 📓 Kaggle Notebook (Free 2x Tesla T4 GPUs)
@@ -203,7 +243,7 @@ env = os.environ.copy()
 env["VIENTO_BOOTSTRAP_KEY"] = "<your-bootstrap-key>"
 
 proc = subprocess.Popen(
-    ["viento", "run", "--server", "wss://viento.onrender.com/ws/runtime"],
+    ["viento", "run", "--server", "ws://localhost:8000/ws/runtime"],
     env=env
 )
 print("Viento worker launched on Kaggle GPU!")
@@ -213,7 +253,7 @@ print("Viento worker launched on Kaggle GPU!")
 
 ## 🏢 Cloud Gateway Connectivity & Custom Relays
 
-Viento edge nodes and OpenAI client applications connect to the live managed Cloud Gateway hosted at `https://viento.onrender.com`.
+Viento edge nodes and OpenAI client applications connect to a Viento Gateway hosted locally (`http://localhost:8000`) or at your dedicated gateway host.
 
 If you point nodes to a private enterprise relay or custom cluster:
 
@@ -263,13 +303,21 @@ python scripts/run_stress_benchmark_suite.py
 | Command | Arguments | Description |
 | :--- | :--- | :--- |
 | `viento run` | `--server <url>` | Connects node to WebSocket gateway and listens for jobs |
+| `viento run` | `--standalone` | 1-command GPU sharing: in-process gateway + tunnel + edge worker |
+| `viento run` | `--tunnel [cloudflare]` | Shortcut to enable public Cloudflare Quick Tunnel (*.trycloudflare.com) |
 | `viento run` | `-b, --backend <ollama\|vllm\|llamacpp>` | Specifies inference backend (default: `ollama`) |
 | `viento run` | `--ollama-url <url>` | Custom Ollama endpoint URL (default: `http://localhost:11434`) |
 | `viento run` | `--vllm-url <url>` | Custom vLLM endpoint URL (default: `http://localhost:8000/v1`) |
 | `viento run` | `--llamacpp-url <url>` | Custom llama.cpp endpoint URL (default: `http://localhost:8080`) |
 | `viento run` | `-c, --concurrency <N>` | Maximum parallel generation jobs (default: 2) |
-| `viento run` | `-k, --bootstrap-key <key>` | Node bootstrap authentication key |
 | `viento run` | `--name <name>` | Custom node identifier |
+| `viento serve` | `-h, --host <ip>`, `-p, --port <port>` | Starts the Viento Central Gateway server (default: 127.0.0.1:8000) |
+| `viento serve` | `--tunnel [cloudflare]` | Exposes gateway to public internet via Cloudflare Quick Tunnel |
+| `viento serve` | `--api-key <key>`, `--bootstrap-key <key>` | Sets Master REST API key and worker bootstrap secret |
+| `viento serve` | `--token-ttl <secs>`, `--worker-timeout <secs>` | Configures ephemeral token TTL and worker eviction deadline |
+| `viento serve` | `--ssl-keyfile <key>`, `--ssl-certfile <cert>` | Enables HTTPS / WSS SSL encryption |
+| `viento serve` | `--reload` | Auto-reloads server on code changes (development) |
+| `viento gateway` | `[options]` | Complete alias for `viento serve` |
 | `viento stop` | `[--force]` | Drains jobs, terminates running node process, and resets status |
 | `viento doctor` | None | Validates backend reachability and model availability |
 | `viento models` | None | Discovers and prints all locally loaded models |

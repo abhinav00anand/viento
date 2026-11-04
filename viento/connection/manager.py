@@ -28,6 +28,7 @@ from viento.backends.ollama import OllamaAdapter
 from viento.config.loader import ConfigManager, VientoConfig
 from viento.protocol.envelope import (
     CancelAckPayload,
+    EmbeddingResponsePayload,
     FrameType,
     HardwareSpecs,
     HeartbeatPayload,
@@ -141,10 +142,18 @@ class ConnectionManager:
             envelope.sequence = self._get_next_sequence()
             envelope.session_id = self.session_id
             await self.ws.send(envelope.to_json())
+        else:
+            # Raise so callers (e.g. job workers sending TOKEN_CHUNK) know the
+            # frame was not sent and can surface a JOB_ERROR rather than
+            # silently producing a truncated stream.
+            raise ConnectionError(
+                f"Cannot send {envelope.type.value} frame: WebSocket not connected "
+                f"(session={self.session_id}, job_id={envelope.job_id})"
+            )
 
     async def start(self) -> None:
         self.is_running = True
-        # BUG-15 FIX: Lazily create asyncio.Event inside running event loop to avoid Python 3.9/3.10 issues
+        # Lazily create asyncio.Event inside running event loop for Python 3.9/3.10 compatibility
         self._shutdown_event = asyncio.Event()
         self._shutdown_event.clear()
 
@@ -181,11 +190,22 @@ class ConnectionManager:
                     handshake_success = await self._perform_handshake(models)
                     if not handshake_success:
                         logger.error("Handshake failed. Reconnecting...")
+                        self.session_id = None
+                        self._sequence_session_id = None
+                        self.next_outgoing_sequence = 0
                         await asyncio.sleep(2.0)
                         continue
 
                     logger.info(f"Handshake successful. Session ID: {self.session_id}")
 
+                    # Cancel any lingering heartbeat from a previous connection
+                    # attempt before starting a fresh one.
+                    if self._heartbeat_task and not self._heartbeat_task.done():
+                        self._heartbeat_task.cancel()
+                        try:
+                            await self._heartbeat_task
+                        except asyncio.CancelledError:
+                            pass
                     self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
                     await self._receive_loop()
 
@@ -279,6 +299,9 @@ class ConnectionManager:
 
     async def _perform_handshake(self, models: List[ModelInfo]) -> bool:
         try:
+            if self.session_id is None:
+                self.next_outgoing_sequence = 0
+
             # HELLO is sent using the currently known logical session (if any).
             hello_payload = HelloPayload(
                 runtime_id=self.config.node_name,
@@ -309,6 +332,7 @@ class ConnectionManager:
             # session retains both directions' counters across the transport reconnect.
             if welcome_session_id != previous_session_id:
                 self._reset_sequence_state(welcome_session_id)
+                self.next_outgoing_sequence = 1
 
             self.session_id = welcome_session_id
             # Consume WELCOME as the first inbound frame of the active session.
@@ -527,6 +551,32 @@ class ConnectionManager:
         )
         await self.send_envelope(envelope)
 
+    async def send_embedding_response(
+        self,
+        job_id: str,
+        model: str,
+        embeddings: List[List[float]],
+        prompt_tokens: int = 0,
+        total_tokens: int = 0,
+        is_estimated: bool = False,
+        request_id: Optional[str] = None,
+    ) -> None:
+        """Construct and transmit canonical EMBEDDING_RESPONSE envelope."""
+        payload = EmbeddingResponsePayload(
+            model=model,
+            embeddings=embeddings,
+            prompt_tokens=prompt_tokens,
+            total_tokens=total_tokens,
+            is_estimated=is_estimated,
+        )
+        envelope = ProtocolEnvelope(
+            type=FrameType.EMBEDDING_RESPONSE,
+            request_id=request_id,
+            job_id=job_id,
+            payload=payload.model_dump(),
+        )
+        await self.send_envelope(envelope)
+
     async def send_job_error(
         self,
         job_id: str,
@@ -570,4 +620,9 @@ class ConnectionManager:
     async def _cleanup(self) -> None:
         if self._heartbeat_task and not self._heartbeat_task.done():
             self._heartbeat_task.cancel()
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+            self._heartbeat_task = None
         self.config_manager.update_runtime_state(status="stopped")

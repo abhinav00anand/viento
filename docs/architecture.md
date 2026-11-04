@@ -28,8 +28,8 @@ Viento is a distributed AI inference mesh that bridges **local GPU nodes** (runn
 │                        VIENTO SYSTEM                                │
 │                                                                     │
 │  ┌──────────────┐    WSS/TLS     ┌──────────────────────────────┐  │
-│  │  SDK Runtime │◄──────────────►│  Cloud Gateway               │  │
-│  │  (your GPU)  │                │  (viento.onrender.com)        │  │
+│  │  SDK Runtime │◄──────────────►│  Viento Gateway              │  │
+│  │  (your GPU)  │                │  (localhost:8000)            │  │
 │  │              │                │                              │  │
 │  │  ┌─────────┐ │                │  ┌──────────────────────────┐│  │
 │  │  │ Ollama  │ │                │  │  OpenAI-Compatible API   ││  │
@@ -60,7 +60,19 @@ The SDK component on your local machine serves dual purposes:
 ```
 viento/
 ├── cli/
-│   └── main.py          # Click CLI: run, status, models, doctor, config, pull, stop
+│   └── main.py          # Click CLI: run, status, models, doctor, config, pull, stop, serve, gateway
+├── server/              # Optional Viento Gateway package (pip install "viento[server]")
+│   ├── app.py           # FastAPI application factory with lifespan handlers & CORS
+│   ├── config.py        # ServerConfig dataclass & environment loading
+│   ├── router.py        # RequestDispatcher, least-active-jobs scheduler, SSE engine
+│   ├── registry.py      # WorkerRegistry & session tracking
+│   ├── auth.py          # Ephemeral API key manager & token authentication
+│   ├── sequence.py      # Monotonic directional sequence tracker
+│   ├── cli.py           # Server CLI entrypoint & diagnostic handling
+│   └── routes/          # REST & WSS reverse tunnel endpoints
+├── tunnel/              # Managed Quick Tunnel supervisor (trycloudflare.com)
+│   ├── cloudflare.py    # Cloudflare Quick Tunnel supervisor
+│   └── banner.py        # Terminal connection banners & diagnostic formatters
 ├── connection/
 │   └── manager.py       # ConnectionManager: WSS supervisor, handshake, heartbeat
 ├── scheduler/
@@ -80,8 +92,8 @@ viento/
 │   ├── loader.py        # VientoConfig, RuntimeState, ConfigManager
 │   └── defaults.py      # DEFAULT_CONFIG, ENV_VAR_MAPPING, apply_env_overrides
 └── client/
-    └── client.py        # VientoClient — high-level Python API client
-```
+    └── client.py        # VientoClient & AsyncVientoClient — OpenAI-compatible Python API client
+`
 
 ### ConnectionManager
 
@@ -369,8 +381,8 @@ Logs are emitted as structured JSON when `log_json=true`, enabling ingestion by 
 | Key | Env Var | Default | Description |
 |-----|---------|---------|-------------|
 | `bootstrap_key` | `VIENTO_BOOTSTRAP_KEY` | `""` | Node authentication bootstrap key |
-| `server_url` | `VIENTO_SERVER_URL` | `wss://viento.onrender.com/ws/runtime` | Cloud WSS gateway URL |
-| `http_url` | `VIENTO_HTTP_URL` | `https://viento.onrender.com` | Cloud HTTP base URL |
+| `server_url` | `VIENTO_SERVER_URL` | `""` | Gateway WSS/WS reverse tunnel URL |
+| `http_url` | `VIENTO_HTTP_URL` | `""` | Gateway HTTP base URL |
 | `model_backend` | `VIENTO_MODEL_BACKEND` | `ollama` | Active backend engine (ollama/vllm/llamacpp) |
 | `ollama_url` | `VIENTO_OLLAMA_URL` | `http://localhost:11434` | Local Ollama endpoint |
 | `vllm_url` | `VIENTO_VLLM_URL` | `http://localhost:8000/v1` | Local vLLM endpoint |
@@ -397,7 +409,7 @@ Before running `viento run` in production:
 
 - [ ] Ollama is installed and `ollama serve` is running (`viento doctor` to verify)
 - [ ] At least one model is downloaded: `viento pull llama3:latest`
-- [ ] `viento config set server_url wss://viento.onrender.com/ws/runtime`
+- [ ] `viento config set server_url ws://localhost:8000/ws/runtime` (or your gateway URL)
 - [ ] `viento run` executed — note the `vnt_tmp_...` key from the handshake panel
 - [ ] API consumers configured with `Authorization: Bearer vnt_tmp_...`
 - [ ] Key TTL monitored — re-run `viento run` before 1-hour expiry or build key refresh into consumer

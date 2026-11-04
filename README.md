@@ -13,9 +13,9 @@
 
 [![SDK](https://img.shields.io/badge/SDK-Viento%20v0.4.0-blue?style=for-the-badge&logo=python)](.)
 [![Docs](https://img.shields.io/badge/Docs-Read%20the%20Docs-blue?style=for-the-badge&logo=read-the-docs)](https://viento.readthedocs.io/en/latest/)
-[![Live Production](https://img.shields.io/badge/Live%20Gateway-viento.onrender.com-brightgreen?style=for-the-badge&logo=render)](https://viento.onrender.com)
-[![WebSocket](https://img.shields.io/badge/WebSocket%20Tunnel-wss%3A%2F%2Fviento.onrender.com-blue?style=for-the-badge&logo=websocket)](https://viento.onrender.com)
-[![Tests Passing](https://img.shields.io/badge/Tests-82%2F82%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest)](tests)
+[![Gateway](https://img.shields.io/badge/Gateway-Self--Hosted%20%26%20Cloud-brightgreen?style=for-the-badge&logo=fastapi)](.)
+[![WebSocket](https://img.shields.io/badge/WebSocket%20Tunnel-ws%3A%2F%2Flocalhost%3A8000-blue?style=for-the-badge&logo=websocket)](.)
+[![Tests Passing](https://img.shields.io/badge/Tests-508%20Passed-success?style=for-the-badge&logo=pytest)](tests)
 [![Hardware](https://img.shields.io/badge/GPU%20Validated-NVIDIA%20Tesla%20T4-76B900?style=for-the-badge&logo=nvidia)](assets/lightning_t4_gpu_test.png)
 [![Protocol](https://img.shields.io/badge/Protocol-Pydantic%20V2%20Canonical%201.0-orange?style=for-the-badge)](viento/protocol/envelope.py)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
@@ -25,7 +25,7 @@
   Transform heterogeneous local workstations, cloud GPUs, and edge rigs into a unified, high-throughput, OpenAI-compatible AI cloud.
 </p>
 
-[📚 Read the Docs](https://viento.readthedocs.io/en/latest/) • [🌐 Live Mesh Gateway](https://viento.onrender.com) • [📖 Detailed How-to-Run Guide](HOW_TO_RUN.md) • [📊 Stress Test Reports](test_results/STRESS_TEST_REPORT.md) • [⚡ Lightning AI GPU Benchmarks](#-cloud-gpu-validation-nvidia-tesla-t4)
+[📚 Read the Docs](https://viento.readthedocs.io/en/latest/) • [📖 Detailed How-to-Run Guide](HOW_TO_RUN.md) • [📊 Stress Test Reports](test_results/STRESS_TEST_REPORT.md) • [⚡ Lightning AI GPU Benchmarks](#-cloud-gpu-validation-nvidia-tesla-t4)
 
 ---
 
@@ -37,7 +37,7 @@
 <summary><b>1. What is this?</b></summary>
 <br>
 
-**Viento** is an ultra-lightweight, high-performance distributed inference mesh that networks diverse machines—from developer laptops and homelabs to spot cloud GPUs—into a single, virtualized AI compute cluster. It exposes a drop-in **OpenAI-compatible chat completion endpoint** (`POST https://viento.onrender.com/v1/chat/completions`) and SDK base URL (`https://viento.onrender.com/v1`) backed by the **Viento** edge agent, which connects local inference engines (Ollama, vLLM, llama.cpp, PyTorch) via persistent, reverse asynchronous WebSocket tunnels.
+**Viento** is an ultra-lightweight, high-performance distributed inference mesh that networks diverse machines—from developer laptops and homelabs to spot cloud GPUs—into a single, virtualized AI compute cluster. It exposes a drop-in **OpenAI-compatible chat completion endpoint** (`POST http://localhost:8000/v1/chat/completions`) and SDK base URL (`http://localhost:8000/v1`) backed by the **Viento** edge agent, which connects local inference engines (Ollama, vLLM, llama.cpp, PyTorch) via persistent, reverse asynchronous WebSocket tunnels.
 </details>
 
 <details open>
@@ -56,7 +56,7 @@
 
 - **💸 Zero Cloud GPU Lock-In**: Stop paying 24/7 pricing for idle cloud GPU instances. Turn on compute only when you need it, wherever you have it.
 - **🪶 Ultra-Lightweight Footprint**: The Viento agent consumes **under 25 MB RAM** and virtually 0% idle CPU. No heavy Docker engines required, no kernel modules, just pure asynchronous Python (`asyncio`).
-- **🛡️ Instant Firewall Penetration (Reverse WSS Tunnels)**: Workers establish outbound secure WebSocket tunnels to `wss://viento.onrender.com/ws/runtime`. **No public IP, no open ports, and no NAT punch-through required.**
+- **🛡️ Instant Firewall Penetration (Reverse WSS Tunnels)**: Workers establish outbound secure WebSocket tunnels to `ws://localhost:8000/ws/runtime` (or your remote gateway). **No public IP, no open ports, and no NAT punch-through required.**
 - **⚡ Sub-2ms Cancellation Teardown**: If a user cancels a query mid-stream, Viento aborts the local engine's generation socket with sub-2ms latency in benchmarks, freeing your VRAM immediately instead of wasting GPU compute.
 - **📦 Zero-Token-Loss Architecture**: Invariant-tested backpressure queues and sequence tracking verified 100% token integrity without dropped chunks across parallel stress bursts in test environments.
 </details>
@@ -65,18 +65,32 @@
 <summary><b>4. How do I run it?</b></summary>
 <br>
 
-You can connect your local machine or cloud GPU to the live production mesh in 3 terminal commands:
+Viento offers two fast modes:
 
+#### Option A: 1-Command Instant GPU Sharing (Zero Setup)
+Share your local GPU instantly with teammates or apps across the internet via Cloudflare Quick Tunnel:
 ```bash
-# 1. Install the lightweight Viento SDK
-pip install -e .
+# 1. Install with server extras
+pip install -e ".[server]"
 
-# 2. Make sure your local engine is running (e.g. Ollama)
+# 2. Boot in-process gateway + Cloudflare tunnel + worker in 1 command
+viento run --standalone
+# or shortcut:
+viento run --tunnel
+```
+Viento outputs your public OpenAI Base URL (`https://<subdomain>.trycloudflare.com/v1`) and Master API Key ready for immediate querying.
+
+#### Option B: Self-Hosted Gateway Mesh Network
+```bash
+# 1. In Terminal 1: Launch central server gateway
+viento serve --port 8000
+
+# 2. In Terminal 2: Make sure your local engine is running (e.g. Ollama)
 ollama run llama3:latest
 
-# 3. Connect your node to the live mesh
-export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>  # Contact indrohelpdesk@gmail.com or set custom cluster key
-viento run --server wss://viento.onrender.com/ws/runtime
+# 3. In Terminal 3: Connect edge worker node to gateway mesh
+export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>  # Contact cluster admin or set custom cluster key
+viento run --server ws://localhost:8000/ws/runtime
 ```
 
 *(For comprehensive instructions across Linux, Windows, vLLM, Lightning AI T4, and Kaggle, see the [HOW_TO_RUN.md Guide](HOW_TO_RUN.md).)*
@@ -86,10 +100,10 @@ viento run --server wss://viento.onrender.com/ws/runtime
 <summary><b>5. What do I do after running it?</b></summary>
 <br>
 
-Once your node connects, it registers its available models and outputs an authenticated session key. You can immediately:
-1. **Query via OpenAI Python SDK**: Point `base_url="https://viento.onrender.com/v1"` with your session key to stream completions from `POST /v1/chat/completions` in real-time.
-2. **Direct HTTP / cURL**: Send chat completion payloads directly to `https://viento.onrender.com/v1/chat/completions`.
-3. **Connect Developer Tools**: Plug `https://viento.onrender.com/v1` into **Cursor**, **Continue.dev**, **Open-WebUI**, **LangChain**, or **LlamaIndex** as a drop-in OpenAI replacement.
+Once your node connects (or your standalone tunnel boots), it outputs your OpenAI-compatible endpoint. You can immediately:
+1. **Query via OpenAI Python SDK**: Point `base_url="http://localhost:8000/v1"` (or `https://<subdomain>.trycloudflare.com/v1`) with your API key to stream completions from `POST /v1/chat/completions` in real-time.
+2. **Direct HTTP / cURL**: Send chat completion payloads directly to `/v1/chat/completions` or `/v1/embeddings`.
+3. **Connect Developer Tools**: Plug your OpenAI Base URL into **Cursor**, **Continue.dev**, **Open-WebUI**, **LangChain**, or **LlamaIndex** as a drop-in OpenAI replacement.
 4. **Scale Compute**: Boot up additional instances on free GPUs (like a Lightning AI Tesla T4 or Kaggle notebook) to automatically increase your mesh's parallel capacity.
 5. **Monitor Real-Time Hardware**: Run `viento status` to monitor live VRAM, power draw, temperatures, and throughput across your active workers.
 </details>
@@ -109,7 +123,7 @@ Traditional distributed AI frameworks require heavyweight distributed runtimes, 
 
 ## 🏛️ System Architecture
 
-Viento operates on a dual-plane architecture: a **Cloud Control Plane Gateway** hosted at `viento.onrender.com`, and distributed **Viento Edge Runtime Nodes**.
+Viento operates on a dual-plane architecture: a **Viento Server Gateway** (`viento serve` or dedicated cloud host), and distributed **Viento Edge Runtime Nodes**.
 
 ```mermaid
 flowchart TD
@@ -119,7 +133,7 @@ flowchart TD
         C3["LangChain / Agents"]
     end
 
-    subgraph Gateway["Viento Cloud Gateway (https://viento.onrender.com)"]
+    subgraph Gateway["Viento Gateway (http://localhost:8000)"]
         GW_API["REST API Router (/v1/chat/completions)"]
         DISP["Multi-Tier Capacity Dispatcher"]
         REG["Active Session & Model Registry"]
@@ -193,7 +207,7 @@ All communication over the WebSocket mesh tunnel utilizes strictly validated **P
 sequenceDiagram
     autonumber
     actor User as Client / App
-    participant Gateway as Cloud Gateway (viento.onrender.com)
+    participant Gateway as Viento Gateway
     participant Viento as Viento Edge Node
     participant Engine as Local Inference Engine (Ollama / vLLM)
 
@@ -323,12 +337,12 @@ pip install -e .
 # 2. Start your local Ollama or vLLM engine
 ollama run llama3:latest
 
-# 3. Connect your node to the live production mesh
+# 3. Connect your node to the gateway mesh
 export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>
-viento run --server wss://viento.onrender.com/ws/runtime
+viento run --server ws://localhost:8000/ws/runtime
 
 # 4. Query the mesh via OpenAI SDK
-curl https://viento.onrender.com/v1/models
+curl http://localhost:8000/v1/models
 ```
 
 ---
@@ -358,10 +372,11 @@ pytest tests/ -v
 
 - [x] Canonical Wire Protocol V1.0 with strict Pydantic V2 schemas.
 - [x] Multi-engine backend support (Ollama, vLLM, llama.cpp).
-- [x] Live Cloud Gateway deployment on `viento.onrender.com`.
+- [x] Self-hosted and cloud Gateway deployment (`viento serve` / `viento gateway`).
+- [x] Cloudflare Quick Tunnel integration (`viento serve --tunnel` and `viento run --standalone`).
+- [x] Distributed Embedding model routing (`POST /v1/embeddings`).
 - [x] Validated Cloud GPU execution on NVIDIA Tesla T4.
 - [x] High-throughput concurrency stress testing and zero-token-drop verification.
-- [ ] Distributed Embedding model routing (`/v1/embeddings`).
 - [ ] Intelligent Token-Aware Multi-Node Speculative Decoding.
 - [ ] WebRTC P2P Direct Node-to-Client Data Channels for ultra-low latency.
 

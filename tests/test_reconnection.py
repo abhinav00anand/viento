@@ -152,9 +152,9 @@ async def test_new_session_starts_sequences_at_zero():
     assert await manager._perform_handshake(_models()) is True
     assert manager.session_id == "sess-new"
     assert manager._sequence_session_id == "sess-new"
-    assert manager.next_outgoing_sequence == 1
+    assert manager.next_outgoing_sequence == 2
     assert manager.expected_incoming_sequence == 3
-    assert [frame.sequence for frame in ws.sent] == [0, 0]
+    assert [frame.sequence for frame in ws.sent] == [0, 1]
     assert ws.sent[0].session_id is None
     assert ws.sent[1].session_id == "sess-new"
 
@@ -179,9 +179,9 @@ async def test_changed_session_starts_new_sequence_epoch():
     assert await manager._perform_handshake(_models()) is True
     assert manager.session_id == "sess-new"
     assert manager._sequence_session_id == "sess-new"
-    assert manager.next_outgoing_sequence == 1
+    assert manager.next_outgoing_sequence == 2
     assert manager.expected_incoming_sequence == 3
-    assert [frame.sequence for frame in ws.sent] == [42, 0]
+    assert [frame.sequence for frame in ws.sent] == [42, 1]
 
 
 @pytest.mark.asyncio
@@ -215,10 +215,10 @@ async def test_start_reconnects_same_session_and_closes_transports(monkeypatch):
 
     assert first_ws.closed is True
     assert second_ws.closed is True
-    assert [frame.sequence for frame in first_ws.sent] == [0, 0]
-    assert [frame.sequence for frame in second_ws.sent] == [1, 2]
+    assert [frame.sequence for frame in first_ws.sent] == [0, 1]
+    assert [frame.sequence for frame in second_ws.sent] == [2, 3]
     assert manager.session_id == "sess-initial"
-    assert manager.next_outgoing_sequence == 3
+    assert manager.next_outgoing_sequence == 4
     assert manager.expected_incoming_sequence == 6
 
 

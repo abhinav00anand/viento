@@ -1,11 +1,12 @@
 """Production async Python example using AsyncVientoClient SDK.
 
 Usage:
-    python async_chat_stream.py --key vnt_tmp_... --server https://viento.onrender.com
+    python async_chat_stream.py --key vnt_tmp_... --server http://localhost:8000
 """
 
 import argparse
 import asyncio
+import os
 import sys
 from viento.client import AsyncVientoClient
 
@@ -13,7 +14,11 @@ from viento.client import AsyncVientoClient
 async def main() -> None:
     parser = argparse.ArgumentParser(description="Viento Async Client Example")
     parser.add_argument("--key", required=True, help="1-hour temporary API key (vnt_tmp_...)")
-    parser.add_argument("--server", default="https://viento.onrender.com", help="Viento server base URL")
+    parser.add_argument(
+        "--server",
+        default=os.environ.get("VIENTO_BASE_URL", "http://localhost:8000"),
+        help="Viento server base URL (default: http://localhost:8000 or VIENTO_BASE_URL)",
+    )
     parser.add_argument("--model", default="llama3.1:8b", help="Model name advertised by node")
     args = parser.parse_args()
 

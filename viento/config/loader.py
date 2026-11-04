@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-# BUG-7 FIX: tomllib is stdlib only in Python 3.11+; fall back to tomli on 3.9/3.10
+# tomllib is in stdlib only in Python 3.11+; fall back to tomli on 3.9/3.10
 try:
     import tomllib
 except ImportError:
@@ -27,7 +27,17 @@ try:
 except ImportError:
     tomli_w = None
 
+from viento.config.defaults import normalize_server_url
+
 logger = logging.getLogger("viento.config")
+
+__all__ = [
+    "ConfigManager",
+    "RuntimeState",
+    "VientoConfig",
+    "get_default_node_name",
+    "normalize_server_url",
+]
 
 
 def get_default_node_name() -> str:
@@ -42,14 +52,13 @@ def get_default_node_name() -> str:
 
 @dataclass
 class VientoConfig:
-    server_url: str = "wss://viento.onrender.com/ws/runtime"
-    cloud_api_url: str = "https://viento.onrender.com"
-    http_url: str = "https://viento.onrender.com"
+    server_url: str = ""
+    http_url: str = ""
     model_backend: str = "ollama"
     ollama_url: str = "http://localhost:11434"
     vllm_url: str = "http://localhost:8000/v1"
     llamacpp_url: str = "http://localhost:8080"
-    # BUG-10 FIX: default node_name is now machine-unique via get_default_node_name()
+    # Default node_name is machine-unique via get_default_node_name()
     node_name: str = field(default_factory=get_default_node_name)
     bootstrap_key: str = ""
     max_concurrency: int = 2
@@ -88,7 +97,7 @@ class RuntimeState:
     status: str = "stopped"
     uptime_start: Optional[float] = None
     last_heartbeat: Optional[float] = None
-    # BUG-4 FIX: Added missing fields referenced by CLI status_command
+    # Status command metadata tracking
     jobs_completed: int = 0
     jobs_failed: int = 0
     pid: Optional[int] = None
@@ -116,7 +125,7 @@ class ConfigManager:
         self.log_dir = self.base_dir / "logs"
         self._ensure_directories()
 
-    # BUG-3 FIX: Add property aliases that CLI code uses
+    # Property aliases for CLI compatibility
     @property
     def config_file(self) -> Path:
         """Alias for config_path used by CLI commands."""
@@ -139,6 +148,13 @@ class ConfigManager:
     def _ensure_directories(self) -> None:
         self.base_dir.mkdir(parents=True, exist_ok=True)
         self.log_dir.mkdir(parents=True, exist_ok=True)
+        # Restrict ~/.viento dirs to owner-only (rwx------) so ephemeral
+        # state files are not world-readable on shared/multi-user machines.
+        try:
+            self.base_dir.chmod(0o700)
+            self.log_dir.chmod(0o700)
+        except OSError:
+            pass  # Non-fatal on platforms without chmod support (e.g. Windows)
 
     def load_config(self) -> VientoConfig:
         """Load config from disk if exists, otherwise return defaults."""
@@ -167,13 +183,27 @@ class ConfigManager:
                 with open(self.config_path, "wb") as f:
                     tomli_w.dump(d, f)
             else:
-                lines = [
-                    f'{k} = "{v}"' if isinstance(v, str) else f"{k} = {v}" for k, v in d.items()
-                ]
+                lines = []
+                for k, v in d.items():
+                    if isinstance(v, bool):
+                        lines.append(f"{k} = {'true' if v else 'false'}")
+                    elif isinstance(v, str):
+                        lines.append(f'{k} = "{v}"')
+                    else:
+                        lines.append(f"{k} = {v}")
                 self.config_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             logger.info("Saved configuration to %s", self.config_path)
         except Exception as exc:
             logger.error("Failed to save config to %s: %s", self.config_path, exc)
+
+    def update_config(self, **kwargs) -> VientoConfig:
+        """Load configuration from disk, update specified fields, and save back to disk."""
+        config = self.load_config()
+        for k, v in kwargs.items():
+            if hasattr(config, k):
+                setattr(config, k, v)
+        self.save_config(config)
+        return config
 
     def load_runtime_state(self) -> RuntimeState:
         if not self.runtime_state_path.exists():
@@ -189,15 +219,27 @@ class ConfigManager:
         try:
             with open(self.runtime_state_path, "w", encoding="utf-8") as f:
                 json.dump(state.to_dict(), f, indent=2)
+            # Restrict runtime.json to owner-only (rw-------) — it may contain
+            # session metadata that should not be world-readable.
+            try:
+                self.runtime_state_path.chmod(0o600)
+            except OSError:
+                pass  # Non-fatal on platforms without chmod support (e.g. Windows)
         except Exception as exc:
             logger.error("Failed to save runtime state: %s", exc)
 
     def update_runtime_state(self, **kwargs) -> None:
-        """Load the runtime state from disk, update specified fields, and save back to disk."""
+        """Load the runtime state from disk, update specified fields, and save back to disk.
+
+        NOTE: active_api_key is intentionally NOT persisted to disk — it is ephemeral and
+        TTL'd, so writing it to runtime.json buys nothing and creates a world-readable
+        plaintext credential on shared machines. It lives in memory only.
+        """
         state = self.load_runtime_state()
         for k, v in kwargs.items():
             if k == "active_api_key":
-                state.active_key = v
+                # Intentionally skipped — ephemeral keys are kept in-memory only.
+                continue
             elif hasattr(state, k):
                 setattr(state, k, v)
         self.save_runtime_state(state)

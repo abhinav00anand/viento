@@ -19,7 +19,11 @@ Get up and running with a distributed Viento node in under 2 minutes.
 Install via `pip`:
 
 ```bash
+# Lightweight edge worker:
 pip install -U viento
+
+# With server gateway and quick tunnel support:
+pip install -U "viento[server]"
 ```
 
 Verify installation:
@@ -50,13 +54,23 @@ viento doctor
 
 ---
 
-## 5. Connect Node to Mesh
+## 5. Connect Node to Mesh or Share GPU Instantly
 
-Launch the runtime node and establish an outbound WebSocket tunnel to the cloud gateway:
-
+### Option A: 1-Command Instant GPU Sharing (Zero Setup)
 ```bash
+# Boot gateway + Cloudflare tunnel + worker in 1 command:
+viento run --standalone
+```
+Displays your public `*.trycloudflare.com` OpenAI Base URL and API key immediately!
+
+### Option B: Connect to Self-Hosted or Cloud Gateway
+```bash
+# In Terminal 1: Start central gateway
+viento serve --port 8000
+
+# In Terminal 2: Connect worker node
 export VIENTO_BOOTSTRAP_KEY=<your-bootstrap-key>
-viento run --server wss://viento.onrender.com/ws/runtime
+viento run --server ws://localhost:8000/ws/runtime
 ```
 
 On successful boot, the node completes authentication and displays:
@@ -72,7 +86,7 @@ On successful boot, the node completes authentication and displays:
 Use any OpenAI-compatible client library or `curl` to send inference requests:
 
 ```bash
-curl https://viento.onrender.com/v1/chat/completions \
+curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <your-session-api-key>" \
   -d '{

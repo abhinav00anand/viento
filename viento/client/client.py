@@ -185,9 +185,35 @@ class VientoClient:
         api_key: Optional[str] = None,
         timeout: float = 60.0,
     ):
-        self.base_url = (
-            base_url or os.getenv("VIENTO_BASE_URL", "https://viento.onrender.com")
-        ).rstrip("/")
+        raw_url = base_url or os.getenv("VIENTO_BASE_URL") or os.getenv("VIENTO_HTTP_URL")
+        if not raw_url or not str(raw_url).strip():
+            raise ValueError(
+                "Missing required server base_url. Provide base_url parameter or set VIENTO_BASE_URL environment variable."
+            )
+        resolved_url = str(raw_url).strip()
+        if "onrender.com" in resolved_url.lower():
+            raise ValueError(
+                f"Configured base_url '{resolved_url}' points to decommissioned Render gateway. "
+                "Please configure a self-hosted or dedicated Viento gateway URL."
+            )
+        # Normalize WebSocket schemes to HTTP schemes for REST client
+        if resolved_url.startswith("ws://"):
+            resolved_url = "http://" + resolved_url[5:]
+        elif resolved_url.startswith("wss://"):
+            resolved_url = "https://" + resolved_url[6:]
+
+        # Normalize trailing slashes
+        resolved_url = resolved_url.rstrip("/")
+
+        # Strip trailing /ws/runtime if user accidentally supplied the WSS tunnel endpoint
+        if resolved_url.endswith("/ws/runtime"):
+            resolved_url = resolved_url[:-11].rstrip("/")
+
+        # Prevent double /v1 path concatenation if user provided standard OpenAI /v1 base_url
+        if resolved_url.endswith("/v1"):
+            resolved_url = resolved_url[:-3].rstrip("/")
+
+        self.base_url = resolved_url
         self.api_key = api_key or os.getenv("VIENTO_API_KEY", "")
         self.timeout = timeout
 
@@ -338,9 +364,35 @@ class AsyncVientoClient:
         api_key: Optional[str] = None,
         timeout: float = 60.0,
     ):
-        self.base_url = (
-            base_url or os.getenv("VIENTO_BASE_URL", "https://viento.onrender.com")
-        ).rstrip("/")
+        raw_url = base_url or os.getenv("VIENTO_BASE_URL") or os.getenv("VIENTO_HTTP_URL")
+        if not raw_url or not str(raw_url).strip():
+            raise ValueError(
+                "Missing required server base_url. Provide base_url parameter or set VIENTO_BASE_URL environment variable."
+            )
+        resolved_url = str(raw_url).strip()
+        if "onrender.com" in resolved_url.lower():
+            raise ValueError(
+                f"Configured base_url '{resolved_url}' points to decommissioned Render gateway. "
+                "Please configure a self-hosted or dedicated Viento gateway URL."
+            )
+        # Normalize WebSocket schemes to HTTP schemes for REST client
+        if resolved_url.startswith("ws://"):
+            resolved_url = "http://" + resolved_url[5:]
+        elif resolved_url.startswith("wss://"):
+            resolved_url = "https://" + resolved_url[6:]
+
+        # Normalize trailing slashes
+        resolved_url = resolved_url.rstrip("/")
+
+        # Strip trailing /ws/runtime if user accidentally supplied the WSS tunnel endpoint
+        if resolved_url.endswith("/ws/runtime"):
+            resolved_url = resolved_url[:-11].rstrip("/")
+
+        # Prevent double /v1 path concatenation if user provided standard OpenAI /v1 base_url
+        if resolved_url.endswith("/v1"):
+            resolved_url = resolved_url[:-3].rstrip("/")
+
+        self.base_url = resolved_url
         self.api_key = api_key or os.getenv("VIENTO_API_KEY", "")
         self.timeout = timeout
 

@@ -13,6 +13,7 @@
 ## 🌟 Key Highlights
 
 - **Zero Inbound Port Forwarding Required**: Nodes establish outbound WebSocket connections (`wss://`) through NATs, firewalls, and dynamic residential IPs.
+- **Cloudflare Quick Tunnel Integration**: One-command zero-config self-hosting and instant GPU sharing (`viento serve --tunnel` and `viento run --standalone`).
 - **Multi-Backend Agnostic**: Native adapter layer for **Ollama**, **vLLM**, and **llama.cpp**.
 - **Pydantic V2 Wire Protocol**: Monotonically sequenced frames with strict validation (`extra="forbid"`).
 - **Sub-2ms Cancellation Teardown**: Instant socket-level abortion frees VRAM immediately when queries cancel mid-stream.
@@ -26,7 +27,11 @@
 Install the canonical package directly from PyPI:
 
 ```bash
+# Lightweight worker node:
 pip install viento
+
+# With server gateway and Quick Tunnel support:
+pip install "viento[server]"
 ```
 
 Or install from source in editable mode:
@@ -34,7 +39,7 @@ Or install from source in editable mode:
 ```bash
 git clone https://github.com/abhinav00anand/viento.git
 cd viento
-pip install -e .
+pip install -e ".[server]"
 ```
 
 ---

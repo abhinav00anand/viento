@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Upgraded wire protocol to canonical Pydantic V2 envelope with strict validation and `extra="forbid"`.
 - Added logical-session sequence validation in `ConnectionManager`.
-- Wired support for Render production gateway at `https://viento.onrender.com`.
+- Added support for remote production gateway configuration.
 
 ---
 
