@@ -58,7 +58,18 @@ class WorkerSession:
     api_key: Optional[str] = None
     expires_at: Optional[float] = None
     in_flight_jobs: Set[str] = field(default_factory=set)
-    _send_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+    _send_lock_obj: Optional[asyncio.Lock] = field(default=None, repr=False, compare=False)
+
+    @property
+    def _send_lock(self) -> asyncio.Lock:
+        """Lazily initialize asyncio.Lock inside running event loop for Python 3.9 compatibility."""
+        if self._send_lock_obj is None:
+            self._send_lock_obj = asyncio.Lock()
+        return self._send_lock_obj
+
+    @_send_lock.setter
+    def _send_lock(self, val: Optional[asyncio.Lock]) -> None:
+        self._send_lock_obj = val
 
     def validate_and_advance_incoming_sequence(self, sequence: int, strict: bool = True) -> bool:
         """

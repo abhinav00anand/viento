@@ -42,8 +42,31 @@ class JobContext:
     model: str
     stream: bool
     created_at: float = field(default_factory=time.time)
-    queue: asyncio.Queue[Optional[ProtocolEnvelope]] = field(default_factory=asyncio.Queue)
-    done_event: asyncio.Event = field(default_factory=asyncio.Event)
+    _queue_obj: Optional[asyncio.Queue[Optional[ProtocolEnvelope]]] = field(
+        default=None, repr=False
+    )
+    _done_event_obj: Optional[asyncio.Event] = field(default=None, repr=False)
+
+    @property
+    def queue(self) -> asyncio.Queue[Optional[ProtocolEnvelope]]:
+        if self._queue_obj is None:
+            self._queue_obj = asyncio.Queue()
+        return self._queue_obj
+
+    @queue.setter
+    def queue(self, val: Any) -> None:
+        self._queue_obj = val
+
+    @property
+    def done_event(self) -> asyncio.Event:
+        if self._done_event_obj is None:
+            self._done_event_obj = asyncio.Event()
+        return self._done_event_obj
+
+    @done_event.setter
+    def done_event(self, val: Any) -> None:
+        self._done_event_obj = val
+
     status: str = "pending"  # pending, accepted, streaming, completed, error, cancelled
     accumulated_tokens: List[str] = field(default_factory=list)
     completion_payload: Optional[Dict[str, Any]] = None

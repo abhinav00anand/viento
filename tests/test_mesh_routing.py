@@ -77,7 +77,7 @@ class AdversarialMockWebSocket:
         self.raise_on_send: Optional[Exception] = raise_on_send
         self.sent_messages: List[str] = []
         self._send_count: int = 0
-        self._lock: asyncio.Lock = asyncio.Lock()
+        self._lock: Optional[asyncio.Lock] = None
 
     async def close(self, code: int = 1000, reason: str = "") -> None:
         self.closed = True
@@ -97,6 +97,8 @@ class AdversarialMockWebSocket:
         if self.send_delay_seconds > 0:
             await asyncio.sleep(self.send_delay_seconds)
 
+        if self._lock is None:
+            self._lock = asyncio.Lock()
         async with self._lock:
             self._send_count += 1
             self.sent_messages.append(text)

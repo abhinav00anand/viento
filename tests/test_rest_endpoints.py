@@ -77,7 +77,7 @@ class AutoRespondingMockWebSocket:
         self.sent_envelopes: List[ProtocolEnvelope] = []
         self.cancelled_jobs: List[str] = []
         self.closed: bool = False
-        self._lock: asyncio.Lock = asyncio.Lock()
+        self._lock: Optional[asyncio.Lock] = None
 
     async def close(self, code: int = 1000, reason: str = "") -> None:
         self.closed = True
@@ -86,6 +86,8 @@ class AutoRespondingMockWebSocket:
         if self.closed:
             raise RuntimeError("WebSocket is closed")
 
+        if self._lock is None:
+            self._lock = asyncio.Lock()
         async with self._lock:
             self.sent_messages.append(text)
             env = ProtocolEnvelope.from_json(text)
