@@ -25,8 +25,12 @@ class EmbeddingRequest(BaseModel):
 
     model: str = Field(..., description="The ID of the model to use.")
     input: Union[str, List[str]] = Field(..., description="Input text or array of texts to embed.")
-    encoding_format: Optional[str] = Field("float", description="Format to return embeddings in ('float').")
-    dimensions: Optional[int] = Field(None, description="Number of dimensions for output embeddings.")
+    encoding_format: Optional[str] = Field(
+        "float", description="Format to return embeddings in ('float')."
+    )
+    dimensions: Optional[int] = Field(
+        None, description="Number of dimensions for output embeddings."
+    )
     user: Optional[str] = Field(None, description="Unique identifier representing end-user.")
 
 
@@ -136,7 +140,9 @@ async def create_embeddings(
         )
 
     # Dispatch and execute job
-    request_id = getattr(request.state, "request_id", None) or request.headers.get("X-Request-ID", "req_embed")
+    request_id = getattr(request.state, "request_id", None) or request.headers.get(
+        "X-Request-ID", "req_embed"
+    )
 
     try:
         result = await dispatcher.execute_embedding(

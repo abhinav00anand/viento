@@ -113,7 +113,7 @@ def _check_server_dependencies() -> None:
         panel_content = (
             f"[bold red]Error: Missing optional server dependency {missing_str}.[/bold red]\n\n"
             "The Viento Server Gateway requires optional server components that are not currently installed.\n\n"
-            '[bold white]To install all server dependencies, run:[/bold white]\n'
+            "[bold white]To install all server dependencies, run:[/bold white]\n"
             '  [bold cyan]pip install "viento\\[server]"[/bold cyan]\n\n'
             f"[dim]Or install manually:[/dim]\n"
             f"  [cyan]pip install {' '.join(missing)}[/cyan]\n\n"
@@ -359,9 +359,7 @@ def serve_command(
     from viento.server.config import ServerConfig
 
     parsed_cors = (
-        [o.strip() for o in cors_origins.split(",") if o.strip()]
-        if cors_origins != "*"
-        else ["*"]
+        [o.strip() for o in cors_origins.split(",") if o.strip()] if cors_origins != "*" else ["*"]
     )
 
     cfg = ServerConfig(

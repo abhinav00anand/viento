@@ -252,7 +252,9 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
         if errors:
             first_err = errors[0]
             msg = first_err.get("msg", "Validation error")
-            loc_parts = [str(x) for x in first_err.get("loc", []) if x not in ("body", "query", "path")]
+            loc_parts = [
+                str(x) for x in first_err.get("loc", []) if x not in ("body", "query", "path")
+            ]
             param = ".".join(loc_parts) if loc_parts else None
         else:
             msg = "Invalid request payload."
@@ -271,9 +273,7 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
         )
 
     @app.exception_handler(Exception)
-    async def global_unhandled_exception_handler(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
+    async def global_unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Global fallback for unexpected unhandled runtime exceptions."""
         logger.exception("Unhandled gateway exception on %s: %s", request.url.path, exc)
         content = format_openai_error(

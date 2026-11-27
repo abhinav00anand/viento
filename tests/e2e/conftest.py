@@ -176,7 +176,9 @@ class MockEdgeWorker:
         """Process incoming SESSION_READY frame from gateway."""
         assert envelope.type == FrameType.SESSION_READY
         raw_key = envelope.payload.get("api_key")
-        self.api_key = raw_key.get_secret_value() if hasattr(raw_key, "get_secret_value") else str(raw_key)
+        self.api_key = (
+            raw_key.get_secret_value() if hasattr(raw_key, "get_secret_value") else str(raw_key)
+        )
         self.status = "ready"
         self.expected_incoming_sequence = envelope.sequence + 1
         self.inbox.append(envelope)

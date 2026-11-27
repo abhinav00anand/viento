@@ -54,6 +54,7 @@ from viento.server.router import RequestDispatcher
 # Test Doubles & Mocks
 # =============================================================================
 
+
 class MockAsyncWebSocket:
     """Mock WebSocket handle simulating Starlette WebSocket for WorkerSession."""
 
@@ -109,6 +110,7 @@ def make_dummy_session(
 # =============================================================================
 # 1. WorkerRegistry High Concurrency & Multi-Worker Registrations
 # =============================================================================
+
 
 class TestWorkerRegistryConcurrency:
     """Stress tests verifying thread-safety and race immunity of WorkerRegistry."""
@@ -263,6 +265,7 @@ class TestWorkerRegistryConcurrency:
 # 2. Least-Active-Jobs Load Balancing Selection
 # =============================================================================
 
+
 class TestLeastActiveJobsLoadBalancing:
     """Stress tests verifying Least-Active-Jobs dispatching algorithm."""
 
@@ -394,6 +397,7 @@ class TestLeastActiveJobsLoadBalancing:
 # 3. 45-Second Heartbeat Eviction Watchdog
 # =============================================================================
 
+
 class TestHeartbeatEvictionWatchdog:
     """Stress tests verifying the 45-second heartbeat eviction threshold and reaper loop."""
 
@@ -408,14 +412,16 @@ class TestHeartbeatEvictionWatchdog:
 
         # Silent worker: last heartbeat 45.1s ago
         w_silent = make_dummy_session(
-            "s_silent", "rt_silent",
+            "s_silent",
+            "rt_silent",
             models=["model-silent"],
             last_heartbeat=now - 45.1,
             ws=ws_silent,
         )
         # Active worker: last heartbeat 10.0s ago
         w_active = make_dummy_session(
-            "s_active", "rt_active",
+            "s_active",
+            "rt_active",
             models=["model-active"],
             last_heartbeat=now - 10.0,
             ws=ws_active,
@@ -540,7 +546,8 @@ class TestHeartbeatEvictionWatchdog:
         # Mock WebSocket that hangs for 10 seconds on close
         hanging_ws = MockAsyncWebSocket(hang_seconds=10.0)
         w_hung = make_dummy_session(
-            "s_hung", "rt_hung",
+            "s_hung",
+            "rt_hung",
             last_heartbeat=now - 50.0,
             ws=hanging_ws,
         )
@@ -560,6 +567,7 @@ class TestHeartbeatEvictionWatchdog:
 # =============================================================================
 # 4. Health Probes /healthz, /readyz, /status Accuracy Under Load
 # =============================================================================
+
 
 class TestHealthProbesAccuracy:
     """Stress tests verifying health probes accurately reflect cluster capacity and worker count."""
@@ -670,8 +678,7 @@ class TestHealthProbesAccuracy:
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
             futures = [
-                executor.submit(hit_endpoint, endpoints[i % len(endpoints)])
-                for i in range(60)
+                executor.submit(hit_endpoint, endpoints[i % len(endpoints)]) for i in range(60)
             ]
             for f in concurrent.futures.as_completed(futures):
                 result = f.result()
@@ -681,6 +688,7 @@ class TestHealthProbesAccuracy:
 # =============================================================================
 # 5. Live Reverse Tunnel Integration: Multi-Worker Mesh Handshake & Keepalive
 # =============================================================================
+
 
 class TestLiveReverseTunnelMeshIntegration:
     """Live integration testing of multi-worker reverse tunnels over /ws/runtime."""
@@ -772,7 +780,9 @@ class TestLiveReverseTunnelMeshIntegration:
                     payload=RegisterPayload(
                         runtime_name="node-b",
                         hardware=HardwareSpecs(gpu_name="A100"),
-                        models=[ModelInfo(id="qwen2.5:coder", name="qwen2.5:coder", status="ready")],
+                        models=[
+                            ModelInfo(id="qwen2.5:coder", name="qwen2.5:coder", status="ready")
+                        ],
                         supported_models=["qwen2.5:coder"],
                     ).model_dump(),
                 )
@@ -807,7 +817,9 @@ class TestLiveReverseTunnelMeshIntegration:
                 # Receive HEARTBEAT_ACK
                 hb_ack_a = ProtocolEnvelope.from_json(ws_a.receive_text())
                 assert hb_ack_a.type == FrameType.HEARTBEAT_ACK
-                assert hb_ack_a.sequence == 3  # outgoing seq: 0=WELCOME, 1=REG_ACK, 2=SESS_READY, 3=HB_ACK
+                assert (
+                    hb_ack_a.sequence == 3
+                )  # outgoing seq: 0=WELCOME, 1=REG_ACK, 2=SESS_READY, 3=HB_ACK
 
             # Worker B connection closed here upon exiting with ws_b
             res_after_b = server_client.get("/healthz")
@@ -825,6 +837,7 @@ class TestLiveReverseTunnelMeshIntegration:
 # =============================================================================
 # 6. Advanced Adversarial Stress Scenarios & Boundary Hardening
 # =============================================================================
+
 
 class TestAdditionalAdversarialScenarios:
     """Advanced adversarial challenge testing boundary conditions and failure modes."""
@@ -858,6 +871,7 @@ class TestAdditionalAdversarialScenarios:
     @pytest.mark.asyncio
     async def test_unhandled_exception_in_eviction_callback_does_not_break_reaper(self):
         """If a user-supplied on_session_evicted callback crashes, the registry cleans up safely."""
+
         def faulty_callback(session: WorkerSession):
             raise RuntimeError("Critical crash inside user callback!")
 
@@ -957,4 +971,3 @@ class TestAdditionalAdversarialScenarios:
                     # Expect connection to be closed immediately
                     ws.receive_text()
             assert exc_info.value.code == 4003
-

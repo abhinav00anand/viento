@@ -36,9 +36,9 @@ class TestTier1ConfigAndURLs:
         # Assert no onrender.com URLs exist in canonical dictionary values
         for key, value in default_config.items():
             if isinstance(value, str):
-                assert "onrender.com" not in value.lower(), (
-                    f"DEFAULT_CONFIG['{key}'] contains forbidden 'onrender.com' URL: '{value}'"
-                )
+                assert (
+                    "onrender.com" not in value.lower()
+                ), f"DEFAULT_CONFIG['{key}'] contains forbidden 'onrender.com' URL: '{value}'"
 
         # Specifically verify server_url and http_url are either None, empty, or not onrender
         server_url = default_config.get("server_url")
@@ -61,9 +61,9 @@ class TestTier1ConfigAndURLs:
             cm = loader.ConfigManager()
             cfg = cm.load_config()
             # Canonical specification: server_url must not default to onrender.com
-            assert "onrender" not in str(cfg.server_url).lower(), (
-                "VientoConfig defaults to onrender.com without explicit server configuration"
-            )
+            assert (
+                "onrender" not in str(cfg.server_url).lower()
+            ), "VientoConfig defaults to onrender.com without explicit server configuration"
 
     def test_cli_run_requires_server_url(self, clean_env):
         """
@@ -85,9 +85,7 @@ class TestTier1ConfigAndURLs:
         # Must output clear diagnostic message instructing user to supply --server
         output_lower = result.output.lower()
         assert (
-            "server" in output_lower
-            or "url" in output_lower
-            or "--server" in output_lower
+            "server" in output_lower or "url" in output_lower or "--server" in output_lower
         ), f"CLI output did not mention server requirement: {result.output}"
 
     def test_url_scheme_normalization_http_to_ws(self):
@@ -162,9 +160,9 @@ class TestTier1ConfigAndURLs:
         Feature 5: Verify ConnectionManager has send_embedding_response method.
         Resolves edge worker runtime defect mined in spec_miner_survey_2.
         """
-        assert hasattr(ConnectionManager, "send_embedding_response"), (
-            "ConnectionManager is missing send_embedding_response method!"
-        )
+        assert hasattr(
+            ConnectionManager, "send_embedding_response"
+        ), "ConnectionManager is missing send_embedding_response method!"
         assert callable(ConnectionManager.send_embedding_response)
 
     def test_no_render_urls_in_docs_or_examples(self):

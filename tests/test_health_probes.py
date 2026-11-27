@@ -18,6 +18,7 @@ from viento.config.loader import normalize_server_url as loader_normalize_server
 # 1. Export Parity Probe
 # =============================================================================
 
+
 def test_normalize_server_url_export_parity():
     """Ensure normalize_server_url exported from loader matches defaults implementation."""
     assert loader_normalize_server_url is normalize_server_url
@@ -29,6 +30,7 @@ def test_normalize_server_url_export_parity():
 # =============================================================================
 # 2. Case Variants & Bypasses of onrender.com
 # =============================================================================
+
 
 @pytest.mark.parametrize(
     "render_variant",
@@ -87,11 +89,19 @@ def test_render_url_case_variants_rejected_in_cli_config_set(tmp_path, monkeypat
 
     # Test setting server_url
     res_server = runner.invoke(cli, ["config", "set", "server_url", render_variant])
-    assert "decommissioned" in res_server.output and "Render" in res_server.output and "gateway" in res_server.output
+    assert (
+        "decommissioned" in res_server.output
+        and "Render" in res_server.output
+        and "gateway" in res_server.output
+    )
 
     # Test setting http_url
     res_http = runner.invoke(cli, ["config", "set", "http_url", render_variant])
-    assert "decommissioned" in res_http.output and "Render" in res_http.output and "gateway" in res_http.output
+    assert (
+        "decommissioned" in res_http.output
+        and "Render" in res_http.output
+        and "gateway" in res_http.output
+    )
 
     # Verify not persisted
     loaded = mgr.load_config()
@@ -129,6 +139,7 @@ def test_doctor_detects_case_variant_of_onrender(tmp_path, monkeypatch):
 # =============================================================================
 # 3. Headless and Port-Only URL Boundary Probes
 # =============================================================================
+
 
 @pytest.mark.parametrize(
     "headless_input",
@@ -179,6 +190,7 @@ def test_invalid_ports_rejected(invalid_port_input):
 # =============================================================================
 # 4. Schemeless IPv6, Bare IPv6, Userinfo, and Rogue Schemes
 # =============================================================================
+
 
 def test_schemeless_ipv6_loopback_and_ports():
     """Verify schemeless IPv6 loopbacks route to local schemes (ws://, http://)."""
@@ -255,6 +267,7 @@ def test_rogue_and_non_hierarchical_uris_rejected(rogue_uri):
 # 5. Double /v1 and Trailing Slashes in SDK Clients
 # =============================================================================
 
+
 @pytest.mark.parametrize(
     "input_url,expected_base",
     [
@@ -282,6 +295,7 @@ def test_sdk_client_base_url_normalization(input_url, expected_base):
 # =============================================================================
 # 6. CLI config set Boolean and Numeric Type Safety
 # =============================================================================
+
 
 @pytest.mark.parametrize(
     "val_str,expected_bool",

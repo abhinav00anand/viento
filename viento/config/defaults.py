@@ -131,7 +131,7 @@ def normalize_server_url(url: str, default_ws_path: str = "/ws/runtime") -> tupl
     if "://" not in raw:
         # Extract authority (prior to path, query, or fragment)
         authority = raw.split("/")[0].split("?")[0].split("#")[0]
-        rest = raw[len(authority):]
+        rest = raw[len(authority) :]
         if not authority:
             raise ValueError(f"Invalid server URL '{url}': missing hostname or network location.")
 
@@ -148,10 +148,24 @@ def normalize_server_url(url: str, default_ws_path: str = "/ws/runtime") -> tupl
             # Guard against schemes embedded in userinfo (e.g. mailto:user@example.com)
             scheme_candidate = userinfo.lower().split(":")[0]
             if scheme_candidate in (
-                "mailto", "javascript", "data", "urn", "about",
-                "file", "tel", "http", "https", "ws", "wss", "ftp", "ssh", "gopher"
+                "mailto",
+                "javascript",
+                "data",
+                "urn",
+                "about",
+                "file",
+                "tel",
+                "http",
+                "https",
+                "ws",
+                "wss",
+                "ftp",
+                "ssh",
+                "gopher",
             ):
-                raise ValueError(f"Invalid server URL '{url}': unsupported or non-hierarchical URI scheme.")
+                raise ValueError(
+                    f"Invalid server URL '{url}': unsupported or non-hierarchical URI scheme."
+                )
 
         if not host_port:
             raise ValueError(f"Invalid server URL '{url}': missing hostname or network location.")
@@ -166,11 +180,15 @@ def normalize_server_url(url: str, default_ws_path: str = "/ws/runtime") -> tupl
             try:
                 ipaddress.IPv6Address(ipv6_str)
             except ValueError as e:
-                raise ValueError(f"Invalid server URL '{url}': invalid IPv6 address '{ipv6_str}'.") from e
-            port_part = host_port[close_idx + 1:]
+                raise ValueError(
+                    f"Invalid server URL '{url}': invalid IPv6 address '{ipv6_str}'."
+                ) from e
+            port_part = host_port[close_idx + 1 :]
             if port_part:
                 if not port_part.startswith(":"):
-                    raise ValueError(f"Invalid server URL '{url}': malformed port after IPv6 address.")
+                    raise ValueError(
+                        f"Invalid server URL '{url}': malformed port after IPv6 address."
+                    )
                 port_str = port_part[1:]
                 if not port_str.isdigit() or not (1 <= int(port_str) <= 65535):
                     raise ValueError(f"Invalid server URL '{url}': invalid port '{port_str}'.")
@@ -188,17 +206,35 @@ def normalize_server_url(url: str, default_ws_path: str = "/ws/runtime") -> tupl
                 if ":" in host_port:
                     parts = host_port.split(":")
                     if len(parts) != 2:
-                        raise ValueError(f"Invalid server URL '{url}': invalid host:port format or non-hierarchical URI.")
+                        raise ValueError(
+                            f"Invalid server URL '{url}': invalid host:port format or non-hierarchical URI."
+                        )
                     hostname_cand, port_cand = parts
                     if not hostname_cand or not hostname_cand.strip():
-                        raise ValueError(f"Invalid server URL '{url}': missing hostname or network location.")
+                        raise ValueError(
+                            f"Invalid server URL '{url}': missing hostname or network location."
+                        )
                     if hostname_cand.lower() in (
-                        "http", "https", "ws", "wss", "ftp", "ssh", "file",
-                        "javascript", "data", "mailto", "urn", "about"
+                        "http",
+                        "https",
+                        "ws",
+                        "wss",
+                        "ftp",
+                        "ssh",
+                        "file",
+                        "javascript",
+                        "data",
+                        "mailto",
+                        "urn",
+                        "about",
                     ):
-                        raise ValueError(f"Invalid server URL '{url}': scheme '{hostname_cand}' requires '://' delimiter.")
+                        raise ValueError(
+                            f"Invalid server URL '{url}': scheme '{hostname_cand}' requires '://' delimiter."
+                        )
                     if not port_cand.isdigit() or not (1 <= int(port_cand) <= 65535):
-                        raise ValueError(f"Invalid server URL '{url}': invalid port or non-hierarchical URI '{port_cand}'.")
+                        raise ValueError(
+                            f"Invalid server URL '{url}': invalid port or non-hierarchical URI '{port_cand}'."
+                        )
                     host_part = hostname_cand.lower()
                 else:
                     host_part = host_port.lower()

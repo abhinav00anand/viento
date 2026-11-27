@@ -23,6 +23,7 @@ from viento.config.loader import ConfigManager, VientoConfig
 # Challenge Area 1: CLI `viento run` Missing Server URL & Rogue Flags
 # =============================================================================
 
+
 class TestAdversarialCliRunMissingServer:
     """Stress-test CLI `viento run` when server URL is missing or malformed."""
 
@@ -34,11 +35,16 @@ class TestAdversarialCliRunMissingServer:
             if k.startswith("VIENTO_"):
                 monkeypatch.delenv(k, raising=False)
 
-        with patch("asyncio.run", side_effect=AssertionError("asyncio.run was invoked! Network call leaked")):
+        with patch(
+            "asyncio.run",
+            side_effect=AssertionError("asyncio.run was invoked! Network call leaked"),
+        ):
             runner = CliRunner()
             result = runner.invoke(cli, ["run"])
 
-        assert result.exit_code == 1, f"Expected exit code 1, got {result.exit_code}. Output: {result.output}"
+        assert (
+            result.exit_code == 1
+        ), f"Expected exit code 1, got {result.exit_code}. Output: {result.output}"
         assert "No Viento Server Gateway URL specified" in result.output
         assert "viento run --server" in result.output
 
@@ -70,7 +76,9 @@ class TestAdversarialCliRunMissingServer:
             result = runner.invoke(cli, ["run", "--server", "   "])
 
         assert result.exit_code == 1, f"Expected exit code 1, got {result.exit_code}"
-        assert "Invalid server URL" in result.output or "No Viento Server Gateway URL" in result.output
+        assert (
+            "Invalid server URL" in result.output or "No Viento Server Gateway URL" in result.output
+        )
 
     def test_run_server_whitespace_env_var_exits_code_1(self, tmp_path, monkeypatch):
         """CLI `viento run` with VIENTO_SERVER_URL="  " must exit with code 1."""
@@ -108,6 +116,7 @@ class TestAdversarialCliRunMissingServer:
 # Challenge Area 2: CLI `viento run` Legacy Render URL Interception
 # =============================================================================
 
+
 class TestAdversarialCliRunRenderRejection:
     """Stress-test CLI rejection of legacy Render URLs under varied formats."""
 
@@ -136,7 +145,10 @@ class TestAdversarialCliRunRenderRejection:
             result = runner.invoke(cli, ["run", "--server", render_url])
 
         assert result.exit_code == 1
-        assert "Decommissioned Gateway URL" in result.output or "Legacy Render gateway" in result.output
+        assert (
+            "Decommissioned Gateway URL" in result.output
+            or "Legacy Render gateway" in result.output
+        )
         assert "decommissioned" in result.output.lower()
 
     def test_run_render_url_in_env_var_exits_code_1(self, tmp_path, monkeypatch):
@@ -150,7 +162,10 @@ class TestAdversarialCliRunRenderRejection:
             result = runner.invoke(cli, ["run"])
 
         assert result.exit_code == 1
-        assert "Decommissioned Gateway URL" in result.output or "Legacy Render gateway" in result.output
+        assert (
+            "Decommissioned Gateway URL" in result.output
+            or "Legacy Render gateway" in result.output
+        )
 
     def test_run_render_url_in_config_file_exits_code_1(self, tmp_path, monkeypatch):
         """Having onrender.com stored in ~/.viento/config.toml must exit 1 when run is called."""
@@ -166,12 +181,16 @@ class TestAdversarialCliRunRenderRejection:
             result = runner.invoke(cli, ["run"])
 
         assert result.exit_code == 1
-        assert "Decommissioned Gateway URL" in result.output or "Legacy Render gateway" in result.output
+        assert (
+            "Decommissioned Gateway URL" in result.output
+            or "Legacy Render gateway" in result.output
+        )
 
 
 # =============================================================================
 # Challenge Area 3: CLI `viento run` Invalid Schemes & Malformed Inputs
 # =============================================================================
+
 
 class TestAdversarialCliRunInvalidSchemes:
     """Stress-test CLI with rogue/invalid schemes and malformed syntax."""
@@ -205,12 +224,16 @@ class TestAdversarialCliRunInvalidSchemes:
 
         assert result.exit_code == 1
         assert "Traceback (most recent call last)" not in result.output
-        assert "Error: Invalid server URL" in result.output or "Error: No Viento Server Gateway" in result.output
+        assert (
+            "Error: Invalid server URL" in result.output
+            or "Error: No Viento Server Gateway" in result.output
+        )
 
 
 # =============================================================================
 # Challenge Area 4: CLI `viento doctor` Robustness Under Stress
 # =============================================================================
+
 
 class TestAdversarialCliDoctor:
     """Stress-test CLI `viento doctor` under unconfigured and hostile network states."""
@@ -249,7 +272,11 @@ class TestAdversarialCliDoctor:
     def test_doctor_unreachable_server_handled_gracefully(self, tmp_path, monkeypatch):
         """When configured gateway is unreachable or offline, doctor reports FAIL without crashing."""
         test_cm = ConfigManager(base_dir=tmp_path)
-        test_cm.save_config(VientoConfig(server_url="ws://127.0.0.1:59999/ws/runtime", http_url="http://127.0.0.1:59999"))
+        test_cm.save_config(
+            VientoConfig(
+                server_url="ws://127.0.0.1:59999/ws/runtime", http_url="http://127.0.0.1:59999"
+            )
+        )
         monkeypatch.setattr(cli_main, "config_mgr", test_cm)
 
         runner = CliRunner()
@@ -262,6 +289,7 @@ class TestAdversarialCliDoctor:
 # =============================================================================
 # Challenge Area 5: CLI `viento init` and Config Management
 # =============================================================================
+
 
 class TestAdversarialCliInitAndConfig:
     """Stress-test CLI `viento init` and `viento config` commands."""
@@ -333,6 +361,7 @@ class TestAdversarialCliInitAndConfig:
 # =============================================================================
 # Challenge Area 6: Client SDK Initialization & ValueError Guards
 # =============================================================================
+
 
 class TestAdversarialClientSDK:
     """Stress-test `VientoClient` and `AsyncVientoClient` initialization guards and scheme normalizations."""
@@ -408,6 +437,7 @@ class TestAdversarialClientSDK:
 # Challenge Area 7: `normalize_server_url` Deep Boundary Testing
 # =============================================================================
 
+
 class TestAdversarialNormalizeServerURL:
     """Stress-test `normalize_server_url` with boundary conditions, IPv6, and malformed inputs."""
 
@@ -460,6 +490,7 @@ class TestAdversarialNormalizeServerURL:
 # Challenge Area 8: Config Validation & Env Overrides
 # =============================================================================
 
+
 class TestAdversarialConfigValidation:
     """Stress-test `validate_config` and `apply_env_overrides`."""
 
@@ -489,6 +520,7 @@ class TestAdversarialConfigValidation:
 # Edge-case regressions and boundary conditions
 # (Documented as reproducible findings)
 # =============================================================================
+
 
 class TestEmpiricalChallengerDefectReproducers:
     """Empirical reproduction of defects uncovered during adversarial challenge."""

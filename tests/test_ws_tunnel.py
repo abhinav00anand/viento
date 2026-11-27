@@ -69,7 +69,9 @@ class TestChallengerHandshakeAndSequences:
                 welcome_raw = ws.receive_text()
                 welcome = ProtocolEnvelope.from_json(welcome_raw)
                 assert welcome.type == FrameType.WELCOME
-                assert welcome.sequence == 0, f"WELCOME sequence must be 0 for new session, got {welcome.sequence}"
+                assert (
+                    welcome.sequence == 0
+                ), f"WELCOME sequence must be 0 for new session, got {welcome.sequence}"
                 worker.handle_welcome(welcome)
 
                 # 3. Worker sends REGISTER (sequence 1)
@@ -88,7 +90,9 @@ class TestChallengerHandshakeAndSequences:
                 ready_raw = ws.receive_text()
                 ready = ProtocolEnvelope.from_json(ready_raw)
                 assert ready.type == FrameType.SESSION_READY
-                assert ready.sequence == 2, f"SESSION_READY sequence must be 2, got {ready.sequence}"
+                assert (
+                    ready.sequence == 2
+                ), f"SESSION_READY sequence must be 2, got {ready.sequence}"
                 worker.handle_session_ready(ready)
 
                 # 6. Steady-state keepalive: Worker sends HEARTBEAT (sequence 2)
@@ -100,7 +104,9 @@ class TestChallengerHandshakeAndSequences:
                 hb_ack_raw = ws.receive_text()
                 hb_ack = ProtocolEnvelope.from_json(hb_ack_raw)
                 assert hb_ack.type == FrameType.HEARTBEAT_ACK
-                assert hb_ack.sequence == 3, f"HEARTBEAT_ACK sequence must be 3, got {hb_ack.sequence}"
+                assert (
+                    hb_ack.sequence == 3
+                ), f"HEARTBEAT_ACK sequence must be 3, got {hb_ack.sequence}"
                 worker.handle_heartbeat_ack(hb_ack)
 
     def test_handshake_register_gap_rejected_with_disconnect(self):
@@ -131,9 +137,10 @@ class TestChallengerHandshakeAndSequences:
                 # Server MUST close WebSocket with code 4001 or 4002
                 with pytest.raises(WebSocketDisconnect) as exc_info:
                     ws.receive_text()
-                assert exc_info.value.code in [4001, 4002], (
-                    f"Expected close code 4001 or 4002 for sequence gap on REGISTER, got {exc_info.value.code}"
-                )
+                assert exc_info.value.code in [
+                    4001,
+                    4002,
+                ], f"Expected close code 4001 or 4002 for sequence gap on REGISTER, got {exc_info.value.code}"
 
     def test_handshake_register_duplicate_sequence_rejected(self):
         """
@@ -163,9 +170,10 @@ class TestChallengerHandshakeAndSequences:
                 # Server MUST close WebSocket
                 with pytest.raises(WebSocketDisconnect) as exc_info:
                     ws.receive_text()
-                assert exc_info.value.code in [4001, 4002], (
-                    f"Expected close code 4001 or 4002 for duplicate sequence on REGISTER, got {exc_info.value.code}"
-                )
+                assert exc_info.value.code in [
+                    4001,
+                    4002,
+                ], f"Expected close code 4001 or 4002 for duplicate sequence on REGISTER, got {exc_info.value.code}"
 
     def test_steady_state_sequence_gap_closes_connection(self):
         """
@@ -197,9 +205,10 @@ class TestChallengerHandshakeAndSequences:
                 # Server MUST terminate connection with code 4001 or 4002
                 with pytest.raises(WebSocketDisconnect) as exc_info:
                     ws.receive_text()
-                assert exc_info.value.code in [4001, 4002], (
-                    f"Expected close code 4001 or 4002 for steady-state sequence gap, got {exc_info.value.code}"
-                )
+                assert exc_info.value.code in [
+                    4001,
+                    4002,
+                ], f"Expected close code 4001 or 4002 for steady-state sequence gap, got {exc_info.value.code}"
 
             # Confirm session was evicted/removed from registry
             registry = getattr(app.state, "registry", None)
@@ -260,9 +269,9 @@ class TestChallengerHandshakeAndSequences:
                 ack2_raw = ws.receive_text()
                 ack2 = ProtocolEnvelope.from_json(ack2_raw)
                 assert ack2.type == FrameType.HEARTBEAT_ACK
-                assert ack2.sequence == 4, (
-                    f"Server sequence counter corrupted by duplicate: expected 4, got {ack2.sequence}"
-                )
+                assert (
+                    ack2.sequence == 4
+                ), f"Server sequence counter corrupted by duplicate: expected 4, got {ack2.sequence}"
 
     def test_handshake_non_hello_first_frame_rejected(self):
         """
@@ -333,9 +342,13 @@ class TestChallengerBootstrapKeyAuth:
         invalid auth_key must be rejected immediately with WebSocket close code 4003.
         """
         cluster_secret = "vnt_sec_cluster_998877"
-        app = create_app(ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret)))
+        app = create_app(
+            ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret))
+        )
         with TestClient(app) as client:
-            worker = MockEdgeWorker(node_name="challenger-bad-key", auth_key="bad_invalid_key_value")
+            worker = MockEdgeWorker(
+                node_name="challenger-bad-key", auth_key="bad_invalid_key_value"
+            )
 
             with pytest.raises(WebSocketDisconnect) as exc_info:
                 with client.websocket_connect("/ws/runtime") as ws:
@@ -344,9 +357,9 @@ class TestChallengerBootstrapKeyAuth:
                     # Server should close connection with 4003
                     ws.receive_text()
 
-            assert exc_info.value.code == 4003, (
-                f"Expected close code 4003 (WS_CLOSE_AUTH_FAILED), got {exc_info.value.code}"
-            )
+            assert (
+                exc_info.value.code == 4003
+            ), f"Expected close code 4003 (WS_CLOSE_AUTH_FAILED), got {exc_info.value.code}"
 
             # Worker must not be in registry
             registry = getattr(app.state, "registry", None)
@@ -358,7 +371,9 @@ class TestChallengerBootstrapKeyAuth:
         must be rejected with close code 4003.
         """
         cluster_secret = "vnt_sec_cluster_required"
-        app = create_app(ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret)))
+        app = create_app(
+            ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret))
+        )
         with TestClient(app) as client:
             worker = MockEdgeWorker(node_name="challenger-missing-key", auth_key=None)
 
@@ -369,9 +384,9 @@ class TestChallengerBootstrapKeyAuth:
                     ws.send_text(hello.to_json())
                     ws.receive_text()
 
-            assert exc_info.value.code == 4003, (
-                f"Expected close code 4003 for missing bootstrap key, got {exc_info.value.code}"
-            )
+            assert (
+                exc_info.value.code == 4003
+            ), f"Expected close code 4003 for missing bootstrap key, got {exc_info.value.code}"
 
     def test_valid_bootstrap_key_accepted(self):
         """
@@ -379,7 +394,9 @@ class TestChallengerBootstrapKeyAuth:
         ephemeral API key is generated, and session is marked active in registry.
         """
         cluster_secret = "vnt_sec_cluster_legit_12345"
-        app = create_app(ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret)))
+        app = create_app(
+            ServerConfig(host="127.0.0.1", port=8000, bootstrap_key=SecretStr(cluster_secret))
+        )
         with TestClient(app) as client:
             worker = MockEdgeWorker(node_name="challenger-valid-key", auth_key=cluster_secret)
 
@@ -430,7 +447,9 @@ class TestChallengerBootstrapKeyAuth:
                 assert welcome.type == FrameType.WELCOME
 
             # 2. Unexpected key -> Rejected with 4003
-            worker_unexpected = MockEdgeWorker(node_name="challenger-open-err", auth_key="some_rogue_key")
+            worker_unexpected = MockEdgeWorker(
+                node_name="challenger-open-err", auth_key="some_rogue_key"
+            )
             with pytest.raises(WebSocketDisconnect) as exc_info:
                 with client.websocket_connect("/ws/runtime") as ws:
                     ws.send_text(worker_unexpected.create_hello_envelope().to_json())

@@ -100,7 +100,9 @@ async def runtime_reverse_tunnel(websocket: WebSocket) -> None:
 
         if env_hello.sequence != 0:
             logger.warning("HELLO frame sequence must be 0 (got %d)", env_hello.sequence)
-            await websocket.close(code=WS_CLOSE_PROTOCOL_VIOLATION, reason="HELLO sequence must be 0")
+            await websocket.close(
+                code=WS_CLOSE_PROTOCOL_VIOLATION, reason="HELLO sequence must be 0"
+            )
             return
 
         hello_payload = HelloPayload.model_validate(env_hello.payload)
@@ -308,7 +310,9 @@ async def runtime_reverse_tunnel(websocket: WebSocket) -> None:
             envelope = ProtocolEnvelope.from_json(raw_frame)
 
             # Monotonic sequence enforcement
-            curr_incoming = worker_session.seq_incoming if worker_session is not None else expected_incoming
+            curr_incoming = (
+                worker_session.seq_incoming if worker_session is not None else expected_incoming
+            )
             if envelope.sequence != curr_incoming:
                 if envelope.sequence < curr_incoming:
                     logger.warning(
@@ -373,13 +377,19 @@ async def runtime_reverse_tunnel(websocket: WebSocket) -> None:
                         dispatcher.on_frame(envelope)
                     elif msg_type == FrameType.JOB_ACK and hasattr(dispatcher, "on_job_ack"):
                         dispatcher.on_job_ack(envelope.job_id, envelope)
-                    elif msg_type == FrameType.TOKEN_CHUNK and hasattr(dispatcher, "on_token_chunk"):
+                    elif msg_type == FrameType.TOKEN_CHUNK and hasattr(
+                        dispatcher, "on_token_chunk"
+                    ):
                         dispatcher.on_token_chunk(envelope.job_id, envelope)
-                    elif msg_type == FrameType.JOB_COMPLETE and hasattr(dispatcher, "on_job_complete"):
+                    elif msg_type == FrameType.JOB_COMPLETE and hasattr(
+                        dispatcher, "on_job_complete"
+                    ):
                         dispatcher.on_job_complete(envelope.job_id, envelope)
                     elif msg_type == FrameType.JOB_ERROR and hasattr(dispatcher, "on_job_error"):
                         dispatcher.on_job_error(envelope.job_id, envelope)
-                    elif msg_type == FrameType.EMBEDDING_RESPONSE and hasattr(dispatcher, "on_embedding_response"):
+                    elif msg_type == FrameType.EMBEDDING_RESPONSE and hasattr(
+                        dispatcher, "on_embedding_response"
+                    ):
                         dispatcher.on_embedding_response(envelope.job_id, envelope)
                     elif msg_type == FrameType.CANCEL_ACK and hasattr(dispatcher, "on_cancel_ack"):
                         dispatcher.on_cancel_ack(envelope.job_id, envelope)

@@ -203,7 +203,10 @@ class RequestDispatcher:
         job_id = f"chatcmpl-{uuid.uuid4().hex}"
         req_payload = JobRequestPayload(
             model=model,
-            messages=[{"role": str(m.get("role", "")), "content": str(m.get("content", ""))} for m in messages],
+            messages=[
+                {"role": str(m.get("role", "")), "content": str(m.get("content", ""))}
+                for m in messages
+            ],
             temperature=temperature,
             max_tokens=max_tokens,
             top_p=top_p,
@@ -242,11 +245,15 @@ class RequestDispatcher:
                     err_code = frame.payload.get("error_code", "runtime_error")
                     raise HTTPException(
                         status_code=status.HTTP_502_BAD_GATEWAY,
-                        detail={"error": {"message": err_msg, "type": "server_error", "code": err_code}},
+                        detail={
+                            "error": {"message": err_msg, "type": "server_error", "code": err_code}
+                        },
                     )
 
             if job.error_payload:
-                err_msg = job.error_payload.get("error_message", "Worker disconnected during inference")
+                err_msg = job.error_payload.get(
+                    "error_message", "Worker disconnected during inference"
+                )
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail={"error": {"message": err_msg, "type": "server_error", "code": 502}},
@@ -283,7 +290,13 @@ class RequestDispatcher:
             await self.cancel_job(job_id, reason="timeout")
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail={"error": {"message": "Inference request timed out.", "type": "timeout", "code": 504}},
+                detail={
+                    "error": {
+                        "message": "Inference request timed out.",
+                        "type": "timeout",
+                        "code": 504,
+                    }
+                },
             )
         finally:
             await self.cleanup_job(job_id)
@@ -316,13 +329,20 @@ class RequestDispatcher:
         if not worker:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail={"error": {"message": f"All workers for model '{model}' are currently at maximum capacity."}},
+                detail={
+                    "error": {
+                        "message": f"All workers for model '{model}' are currently at maximum capacity."
+                    }
+                },
             )
 
         job_id = f"chatcmpl-{uuid.uuid4().hex}"
         req_payload = JobRequestPayload(
             model=model,
-            messages=[{"role": str(m.get("role", "")), "content": str(m.get("content", ""))} for m in messages],
+            messages=[
+                {"role": str(m.get("role", "")), "content": str(m.get("content", ""))}
+                for m in messages
+            ],
             temperature=temperature,
             max_tokens=max_tokens,
             top_p=top_p,
@@ -338,7 +358,9 @@ class RequestDispatcher:
             start_wait = time.time()
             while True:
                 if client_request and await client_request.is_disconnected():
-                    logger.info("Client disconnected during stream for job %s. Propagating cancel.", job_id)
+                    logger.info(
+                        "Client disconnected during stream for job %s. Propagating cancel.", job_id
+                    )
                     await self.cancel_job(job_id, reason="client_disconnected")
                     break
 
@@ -346,7 +368,9 @@ class RequestDispatcher:
                 if remaining <= 0:
                     logger.warning("Streaming job %s timed out", job_id)
                     await self.cancel_job(job_id, reason="timeout")
-                    err_json = json.dumps({"error": {"message": "Streaming request timed out.", "type": "timeout"}})
+                    err_json = json.dumps(
+                        {"error": {"message": "Streaming request timed out.", "type": "timeout"}}
+                    )
                     yield f"data: {err_json}\n\n"
                     break
 
@@ -386,7 +410,9 @@ class RequestDispatcher:
                     break
 
         except (asyncio.CancelledError, GeneratorExit):
-            logger.info("Stream chat cancelled or generator closed for job %s. Propagating cancel.", job_id)
+            logger.info(
+                "Stream chat cancelled or generator closed for job %s. Propagating cancel.", job_id
+            )
             await self.cancel_job(job_id, reason="client_disconnected")
             raise
         finally:
@@ -484,19 +510,42 @@ class RequestDispatcher:
                     err_code = frame.payload.get("error_code", "runtime_error")
                     raise HTTPException(
                         status_code=status.HTTP_502_BAD_GATEWAY,
-                        detail={"error": {"message": err_msg, "type": "server_error", "param": None, "code": err_code}},
+                        detail={
+                            "error": {
+                                "message": err_msg,
+                                "type": "server_error",
+                                "param": None,
+                                "code": err_code,
+                            }
+                        },
                     )
 
             if job.error_payload:
-                err_msg = job.error_payload.get("error_message", "Worker disconnected during embedding")
+                err_msg = job.error_payload.get(
+                    "error_message", "Worker disconnected during embedding"
+                )
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail={"error": {"message": err_msg, "type": "server_error", "param": None, "code": 502}},
+                    detail={
+                        "error": {
+                            "message": err_msg,
+                            "type": "server_error",
+                            "param": None,
+                            "code": 502,
+                        }
+                    },
                 )
 
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail={"error": {"message": "Unexpected end of embedding stream", "type": "server_error", "param": None, "code": 500}},
+                detail={
+                    "error": {
+                        "message": "Unexpected end of embedding stream",
+                        "type": "server_error",
+                        "param": None,
+                        "code": 500,
+                    }
+                },
             )
 
         except asyncio.TimeoutError:
@@ -504,7 +553,14 @@ class RequestDispatcher:
             await self.cancel_job(job_id, reason="timeout")
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail={"error": {"message": "Embedding request timed out.", "type": "timeout", "param": None, "code": 504}},
+                detail={
+                    "error": {
+                        "message": "Embedding request timed out.",
+                        "type": "timeout",
+                        "param": None,
+                        "code": 504,
+                    }
+                },
             )
         finally:
             await self.cleanup_job(job_id)

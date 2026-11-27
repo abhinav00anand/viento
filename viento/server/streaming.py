@@ -168,7 +168,9 @@ async def sse_stream_generator(
         await dispatcher.cancel_job(job.job_id, reason="client_disconnected")
         raise
     except Exception as exc:
-        logger.exception("Unexpected error in SSE streaming generator for job %s: %s", job.job_id, exc)
+        logger.exception(
+            "Unexpected error in SSE streaming generator for job %s: %s", job.job_id, exc
+        )
         try:
             await dispatcher.cancel_job(job.job_id, reason="internal_error")
         except Exception:

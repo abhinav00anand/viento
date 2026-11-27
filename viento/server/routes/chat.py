@@ -134,10 +134,7 @@ async def create_chat_completion(
     request_id = getattr(request.state, "request_id", None) or f"req_{uuid.uuid4().hex[:12]}"
 
     # Wire protocol job payload
-    sanitized_messages = [
-        {"role": str(m.role), "content": str(m.content)}
-        for m in body.messages
-    ]
+    sanitized_messages = [{"role": str(m.role), "content": str(m.content)} for m in body.messages]
     job_payload = JobRequestPayload(
         model=body.model,
         messages=sanitized_messages,
@@ -146,7 +143,9 @@ async def create_chat_completion(
         top_p=float(body.top_p) if body.top_p is not None else 1.0,
         stop=body.stop,
         presence_penalty=float(body.presence_penalty) if body.presence_penalty is not None else 0.0,
-        frequency_penalty=float(body.frequency_penalty) if body.frequency_penalty is not None else 0.0,
+        frequency_penalty=(
+            float(body.frequency_penalty) if body.frequency_penalty is not None else 0.0
+        ),
         user=body.user,
         stream=bool(body.stream),
     )

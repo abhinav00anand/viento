@@ -30,6 +30,7 @@ from viento.scheduler.scheduler import JobScheduler
 # 1. Adversarial Tests for normalize_server_url
 # ===========================================================================
 
+
 class TestNormalizeServerUrlAdversarial:
     def test_ipv6_with_explicit_schemes(self):
         """IPv6 with explicit schemes should parse netloc correctly."""
@@ -174,6 +175,7 @@ class TestNormalizeServerUrlAdversarial:
 # 2. Adversarial Tests for ConfigManager & TOML Serialization
 # ===========================================================================
 
+
 class TestConfigManagerAdversarial:
     def test_toml_roundtrip_all_types(self, tmp_path):
         """Verify roundtrip persistence across all fields and primitive types."""
@@ -244,7 +246,11 @@ class TestConfigManagerAdversarial:
 
         cm = ConfigManager(base_dir=tmp_path)
         # Test True boolean
-        cm.update_config(log_json=True, server_url="ws://fallback.local:8000/ws/runtime", bootstrap_key="leaked_key?")
+        cm.update_config(
+            log_json=True,
+            server_url="ws://fallback.local:8000/ws/runtime",
+            bootstrap_key="leaked_key?",
+        )
         raw_toml = (tmp_path / "config.toml").read_text(encoding="utf-8")
         assert "log_json = true" in raw_toml
         assert "leaked_key?" not in raw_toml
@@ -291,6 +297,7 @@ class TestConfigManagerAdversarial:
 # ===========================================================================
 # 3. Adversarial Tests for ConnectionManager.send_embedding_response
 # ===========================================================================
+
 
 class TestSendEmbeddingResponseAdversarial:
     @pytest.mark.asyncio
@@ -353,44 +360,48 @@ class TestSendEmbeddingResponseAdversarial:
             )
 
         # 2. ProtocolEnvelope.from_json with injected extra payload field
-        bad_wire = json.dumps({
-            "version": "1.0",
-            "type": "embedding_response",
-            "message_id": "msg_adv_test",
-            "sequence": 1,
-            "timestamp": 123456789.0,
-            "session_id": "sess_1",
-            "job_id": "job_1",
-            "payload": {
-                "model": "test-embed",
-                "embeddings": [[0.1, 0.2]],
-                "prompt_tokens": 5,
-                "total_tokens": 5,
-                "is_estimated": False,
-                "forbidden_extra": "rejected",
-            },
-        })
+        bad_wire = json.dumps(
+            {
+                "version": "1.0",
+                "type": "embedding_response",
+                "message_id": "msg_adv_test",
+                "sequence": 1,
+                "timestamp": 123456789.0,
+                "session_id": "sess_1",
+                "job_id": "job_1",
+                "payload": {
+                    "model": "test-embed",
+                    "embeddings": [[0.1, 0.2]],
+                    "prompt_tokens": 5,
+                    "total_tokens": 5,
+                    "is_estimated": False,
+                    "forbidden_extra": "rejected",
+                },
+            }
+        )
         with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
             ProtocolEnvelope.from_json(bad_wire)
 
         # 3. ProtocolEnvelope.from_json with injected extra top-level field
-        bad_wire_top = json.dumps({
-            "version": "1.0",
-            "type": "embedding_response",
-            "message_id": "msg_adv_test",
-            "sequence": 1,
-            "timestamp": 123456789.0,
-            "session_id": "sess_1",
-            "job_id": "job_1",
-            "top_level_injection": "rejected",
-            "payload": {
-                "model": "test-embed",
-                "embeddings": [[0.1, 0.2]],
-                "prompt_tokens": 5,
-                "total_tokens": 5,
-                "is_estimated": False,
-            },
-        })
+        bad_wire_top = json.dumps(
+            {
+                "version": "1.0",
+                "type": "embedding_response",
+                "message_id": "msg_adv_test",
+                "sequence": 1,
+                "timestamp": 123456789.0,
+                "session_id": "sess_1",
+                "job_id": "job_1",
+                "top_level_injection": "rejected",
+                "payload": {
+                    "model": "test-embed",
+                    "embeddings": [[0.1, 0.2]],
+                    "prompt_tokens": 5,
+                    "total_tokens": 5,
+                    "is_estimated": False,
+                },
+            }
+        )
         with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
             ProtocolEnvelope.from_json(bad_wire_top)
 
@@ -418,9 +429,9 @@ class TestSendEmbeddingResponseAdversarial:
 
             sent_raw = cm.ws.send.call_args[0][0]
             env = ProtocolEnvelope.from_json(sent_raw)
-            assert env.sequence == i, (
-                f"Sequence anomaly at index {i}: got {env.sequence}, expected {i}"
-            )
+            assert (
+                env.sequence == i
+            ), f"Sequence anomaly at index {i}: got {env.sequence}, expected {i}"
 
     @pytest.mark.asyncio
     async def test_scheduler_integration_success_and_failures(self):

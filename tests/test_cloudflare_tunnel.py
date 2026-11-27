@@ -67,8 +67,9 @@ class TestPlatformBinaryDiscovery:
     """Test OS detection and binary search logic."""
 
     def test_download_info_windows(self):
-        with patch("platform.system", return_value="Windows"), patch(
-            "platform.machine", return_value="AMD64"
+        with (
+            patch("platform.system", return_value="Windows"),
+            patch("platform.machine", return_value="AMD64"),
         ):
             url, filename, is_archive = get_cloudflared_download_info()
             assert "windows-amd64.exe" in url
@@ -76,8 +77,9 @@ class TestPlatformBinaryDiscovery:
             assert is_archive is False
 
     def test_download_info_darwin_arm64(self):
-        with patch("platform.system", return_value="Darwin"), patch(
-            "platform.machine", return_value="arm64"
+        with (
+            patch("platform.system", return_value="Darwin"),
+            patch("platform.machine", return_value="arm64"),
         ):
             url, filename, is_archive = get_cloudflared_download_info()
             assert "darwin-arm64.tgz" in url
@@ -85,8 +87,9 @@ class TestPlatformBinaryDiscovery:
             assert is_archive is True
 
     def test_download_info_linux_x86_64(self):
-        with patch("platform.system", return_value="Linux"), patch(
-            "platform.machine", return_value="x86_64"
+        with (
+            patch("platform.system", return_value="Linux"),
+            patch("platform.machine", return_value="x86_64"),
         ):
             url, filename, is_archive = get_cloudflared_download_info()
             assert "linux-amd64" in url
@@ -101,8 +104,9 @@ class TestPlatformBinaryDiscovery:
             assert found == Path(fake_binary)
 
     def test_find_binary_not_found(self):
-        with patch("shutil.which", return_value=None), patch(
-            "pathlib.Path.is_file", return_value=False
+        with (
+            patch("shutil.which", return_value=None),
+            patch("pathlib.Path.is_file", return_value=False),
         ):
             found = find_cloudflared_binary()
             assert found is None
@@ -114,16 +118,18 @@ class TestPlatformBinaryDiscovery:
             assert result == fake_binary
 
     def test_ensure_cloudflared_missing_non_interactive_raises(self):
-        with patch("viento.tunnel.cloudflare.find_cloudflared_binary", return_value=None), patch(
-            "sys.stdin.isatty", return_value=False
+        with (
+            patch("viento.tunnel.cloudflare.find_cloudflared_binary", return_value=None),
+            patch("sys.stdin.isatty", return_value=False),
         ):
             with pytest.raises(FileNotFoundError, match="cloudflared binary is required"):
                 ensure_cloudflared(auto_install=False)
 
     def test_ensure_cloudflared_auto_install_triggers_download(self, tmp_path):
         fake_downloaded = tmp_path / "cloudflared"
-        with patch("viento.tunnel.cloudflare.find_cloudflared_binary", return_value=None), patch(
-            "viento.tunnel.cloudflare.download_cloudflared", return_value=fake_downloaded
+        with (
+            patch("viento.tunnel.cloudflare.find_cloudflared_binary", return_value=None),
+            patch("viento.tunnel.cloudflare.download_cloudflared", return_value=fake_downloaded),
         ):
             result = ensure_cloudflared(auto_install=True)
             assert result == fake_downloaded
@@ -211,7 +217,9 @@ class TestCloudflareTunnelLifecycle:
 
         with patch("asyncio.create_subprocess_exec", return_value=mock_proc):
             with patch("psutil.Process"):
-                with pytest.raises(RuntimeError, match="Failed to obtain Cloudflare Quick Tunnel URL"):
+                with pytest.raises(
+                    RuntimeError, match="Failed to obtain Cloudflare Quick Tunnel URL"
+                ):
                     await tunnel.start()
 
     @pytest.mark.asyncio

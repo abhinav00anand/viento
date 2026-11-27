@@ -47,6 +47,7 @@ from viento.server.streaming import (
 # Adversarial Test Doubles
 # =============================================================================
 
+
 class AutoRespondingMockWebSocket:
     """
     Mock WebSocket reverse tunnel that records all transmitted envelopes and can
@@ -65,7 +66,9 @@ class AutoRespondingMockWebSocket:
     ) -> None:
         self.dispatcher = dispatcher
         self.auto_respond = auto_respond
-        self.chunks_to_send = chunks_to_send if chunks_to_send is not None else ["Hello", " world", "!"]
+        self.chunks_to_send = (
+            chunks_to_send if chunks_to_send is not None else ["Hello", " world", "!"]
+        )
         self.job_error_to_send = job_error_to_send
         self.delay_per_chunk = delay_per_chunk
         self.simulate_timeout = simulate_timeout
@@ -237,7 +240,10 @@ def make_test_worker(
         runtime_name=node_name,
         websocket=ws or AutoRespondingMockWebSocket(),
         hardware=HardwareSpecs(gpu_name="RTX 4090", vram_total_mb=24576),
-        models=[ModelInfo(id=m, name=m, status="ready", max_concurrency=max_concurrency) for m in supported],
+        models=[
+            ModelInfo(id=m, name=m, status="ready", max_concurrency=max_concurrency)
+            for m in supported
+        ],
         supported_models=supported,
         connected_at=connected_at if connected_at is not None else now,
         last_heartbeat=now,
@@ -263,6 +269,7 @@ class MockDisconnectRequest:
 # Test Suite 1: High-Frequency Concurrent Chat Completions
 # =============================================================================
 
+
 @pytest.mark.asyncio
 class TestConcurrentChatCompletions:
     """Stress tests concurrent chat completion traffic across streaming and non-streaming."""
@@ -281,12 +288,19 @@ class TestConcurrentChatCompletions:
         # 2 workers: node-1 (capacity 8), node-2 (capacity 8)
         ws1 = AutoRespondingMockWebSocket(dispatcher=dispatcher, delay_per_chunk=0.005)
         ws2 = AutoRespondingMockWebSocket(dispatcher=dispatcher, delay_per_chunk=0.005)
-        w1 = make_test_worker("sess_w1", "rt_1", "node-1", models=["llama3:latest"], ws=ws1, max_concurrency=8)
-        w2 = make_test_worker("sess_w2", "rt_2", "node-2", models=["llama3:latest"], ws=ws2, max_concurrency=8)
+        w1 = make_test_worker(
+            "sess_w1", "rt_1", "node-1", models=["llama3:latest"], ws=ws1, max_concurrency=8
+        )
+        w2 = make_test_worker(
+            "sess_w2", "rt_2", "node-2", models=["llama3:latest"], ws=ws2, max_concurrency=8
+        )
         await registry.register_session(w1)
         await registry.register_session(w2)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+
             async def run_stream(idx: int) -> List[str]:
                 payload = {
                     "model": "llama3:latest",
@@ -338,10 +352,15 @@ class TestConcurrentChatCompletions:
             chunks_to_send=["Alpha ", "Beta ", "Gamma"],
             delay_per_chunk=0.005,
         )
-        worker = make_test_worker("sess_nonstream", "rt_nonstream", models=["llama3:latest"], ws=ws, max_concurrency=12)
+        worker = make_test_worker(
+            "sess_nonstream", "rt_nonstream", models=["llama3:latest"], ws=ws, max_concurrency=12
+        )
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+
             async def run_req(idx: int) -> Dict[str, Any]:
                 payload = {
                     "model": "llama3:latest",
@@ -376,15 +395,23 @@ class TestConcurrentChatCompletions:
 
         # Worker with max_concurrency = 2, slow chunk delivery
         ws = AutoRespondingMockWebSocket(dispatcher=dispatcher, delay_per_chunk=0.2)
-        worker = make_test_worker("sess_cap", "rt_cap", models=["llama3:latest"], ws=ws, max_concurrency=2)
+        worker = make_test_worker(
+            "sess_cap", "rt_cap", models=["llama3:latest"], ws=ws, max_concurrency=2
+        )
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # Send 5 requests at once: first 2 should succeed, remaining 3 should get 503
             async def send_req(i: int):
                 return await client.post(
                     "/v1/chat/completions",
-                    json={"model": "llama3:latest", "messages": [{"role": "user", "content": f"hi {i}"}], "stream": False},
+                    json={
+                        "model": "llama3:latest",
+                        "messages": [{"role": "user", "content": f"hi {i}"}],
+                        "stream": False,
+                    },
                 )
 
             responses = await asyncio.gather(*(send_req(i) for i in range(5)))
@@ -414,7 +441,9 @@ class TestConcurrentChatCompletions:
         worker = make_test_worker("sess_alias", "rt_alias", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # 1. Send request with max_tokens: 123
             await client.post(
                 "/v1/chat/completions",
@@ -438,6 +467,7 @@ class TestConcurrentChatCompletions:
 # =============================================================================
 # Test Suite 2: Server-Sent Events (SSE) Stream Verification
 # =============================================================================
+
 
 @pytest.mark.asyncio
 class TestSSEStreamVerification:
@@ -464,11 +494,17 @@ class TestSSEStreamVerification:
         worker = make_test_worker("sess_sse1", "rt_sse1", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             async with client.stream(
                 "POST",
                 "/v1/chat/completions",
-                json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+                json={
+                    "model": "llama3:latest",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": True,
+                },
             ) as response:
                 assert response.status_code == 200
                 raw_text = await response.aread()
@@ -512,11 +548,17 @@ class TestSSEStreamVerification:
         worker = make_test_worker("sess_sse_hdr", "rt_sse_hdr", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             async with client.stream(
                 "POST",
                 "/v1/chat/completions",
-                json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+                json={
+                    "model": "llama3:latest",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": True,
+                },
             ) as response:
                 assert response.status_code == 200
                 headers = response.headers
@@ -544,11 +586,17 @@ class TestSSEStreamVerification:
         worker = make_test_worker("sess_sse_err", "rt_sse_err", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             async with client.stream(
                 "POST",
                 "/v1/chat/completions",
-                json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+                json={
+                    "model": "llama3:latest",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": True,
+                },
             ) as response:
                 assert response.status_code == 200
                 raw_text = (await response.aread()).decode("utf-8")
@@ -565,6 +613,7 @@ class TestSSEStreamVerification:
 # =============================================================================
 # Test Suite 3: Client Disconnect & Cancellation Propagation
 # =============================================================================
+
 
 @pytest.mark.asyncio
 class TestClientDisconnectAndCancellation:
@@ -685,11 +734,17 @@ class TestClientDisconnectAndCancellation:
         worker = make_test_worker("sess_nonstream_cancel", "rt_nc", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             req_task = asyncio.create_task(
                 client.post(
                     "/v1/chat/completions",
-                    json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": False},
+                    json={
+                        "model": "llama3:latest",
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "stream": False,
+                    },
                 )
             )
             await asyncio.sleep(0.05)
@@ -708,6 +763,7 @@ class TestClientDisconnectAndCancellation:
 # Test Suite 4: Embeddings Endpoint Stress
 # =============================================================================
 
+
 @pytest.mark.asyncio
 class TestEmbeddingsEndpointStress:
     """Stress tests POST /v1/embeddings input formats, 2D float arrays, and error handling."""
@@ -724,7 +780,9 @@ class TestEmbeddingsEndpointStress:
         worker = make_test_worker("sess_emb1", "rt_emb1", models=["nomic-embed-text"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/embeddings",
                 json={"model": "nomic-embed-text", "input": "The quick brown fox"},
@@ -753,7 +811,9 @@ class TestEmbeddingsEndpointStress:
         await registry.register_session(worker)
 
         inputs = ["apple", "banana", "cherry"]
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/embeddings",
                 json={"model": "nomic-embed-text", "input": inputs},
@@ -768,8 +828,12 @@ class TestEmbeddingsEndpointStress:
     async def test_empty_input_array_rejected_400(self):
         """Verify empty input array is rejected with HTTP 400 Bad Request."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            res = await client.post("/v1/embeddings", json={"model": "nomic-embed-text", "input": []})
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            res = await client.post(
+                "/v1/embeddings", json={"model": "nomic-embed-text", "input": []}
+            )
             assert res.status_code == 400
             err = res.json()["error"]
             assert err["param"] == "input"
@@ -778,8 +842,12 @@ class TestEmbeddingsEndpointStress:
     async def test_invalid_input_types_rejected(self):
         """Verify invalid input types (non-strings) are rejected with standard OpenAI envelope."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            res = await client.post("/v1/embeddings", json={"model": "nomic-embed-text", "input": ["valid", 12345]})
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            res = await client.post(
+                "/v1/embeddings", json={"model": "nomic-embed-text", "input": ["valid", 12345]}
+            )
             assert res.status_code in (400, 422)
             err = res.json()["error"]
             assert "input" in str(err.get("param", ""))
@@ -787,7 +855,9 @@ class TestEmbeddingsEndpointStress:
     async def test_missing_model_rejected_400(self):
         """Verify empty model string is rejected with HTTP 400 Bad Request."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post("/v1/embeddings", json={"model": "   ", "input": "text"})
             assert res.status_code == 400
             err = res.json()["error"]
@@ -808,12 +878,17 @@ class TestEmbeddingsEndpointStress:
 
         ws = AutoRespondingMockWebSocket(
             dispatcher=dispatcher,
-            job_error_to_send={"error_message": "Embedding model failure", "error_code": "model_fault"},
+            job_error_to_send={
+                "error_message": "Embedding model failure",
+                "error_code": "model_fault",
+            },
         )
         worker = make_test_worker("sess_emb_err", "rt_emb_err", models=["nomic-embed-text"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/embeddings",
                 json={"model": "nomic-embed-text", "input": "text to embed"},
@@ -840,7 +915,9 @@ class TestEmbeddingsEndpointStress:
         worker = make_test_worker("sess_emb_to", "rt_emb_to", models=["nomic-embed-text"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/embeddings",
                 json={"model": "nomic-embed-text", "input": "text to embed"},
@@ -852,10 +929,10 @@ class TestEmbeddingsEndpointStress:
             )
 
 
-
 # =============================================================================
 # Test Suite 5: Models Endpoint Stress & Tag Normalization
 # =============================================================================
+
 
 @pytest.mark.asyncio
 class TestModelsEndpointStress:
@@ -867,7 +944,9 @@ class TestModelsEndpointStress:
         registry = WorkerRegistry()
         app.state.registry = registry
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # 1. Empty registry
             res_empty = await client.get("/v1/models")
             assert res_empty.status_code == 200
@@ -898,7 +977,9 @@ class TestModelsEndpointStress:
         w = make_test_worker("s_norm", "rt_norm", models=["llama3:latest", "mistral"])
         await registry.register_session(w)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # 1. llama3 -> llama3:latest
             r1 = await client.get("/v1/models/llama3")
             assert r1.status_code == 200
@@ -923,7 +1004,9 @@ class TestModelsEndpointStress:
         w = make_test_worker("s_slash", "rt_slash", models=["meta-llama/Meta-Llama-3-8B-Instruct"])
         await registry.register_session(w)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.get("/v1/models/meta-llama/Meta-Llama-3-8B-Instruct")
             assert res.status_code == 200
             assert res.json()["id"] == "meta-llama/Meta-Llama-3-8B-Instruct"
@@ -934,7 +1017,9 @@ class TestModelsEndpointStress:
         registry = WorkerRegistry()
         app.state.registry = registry
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.get("/v1/models/nonexistent-model")
             assert res.status_code == 404
             err = res.json()["error"]
@@ -948,6 +1033,7 @@ class TestModelsEndpointStress:
 # Test Suite 6: OpenAI Error Envelopes Across Status Codes
 # =============================================================================
 
+
 @pytest.mark.asyncio
 class TestOpenAIErrorEnvelopesAcrossStatuses:
     """
@@ -955,7 +1041,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
     the strict OpenAI schema: {"error": {"message": ..., "type": ..., "param": ..., "code": ...}}
     """
 
-    def _assert_valid_envelope(self, data: Dict[str, Any], expected_type: Optional[str] = None) -> None:
+    def _assert_valid_envelope(
+        self, data: Dict[str, Any], expected_type: Optional[str] = None
+    ) -> None:
         assert "error" in data, f"Missing 'error' root key in {data}"
         err = data["error"]
         assert "message" in err and isinstance(err["message"], str) and len(err["message"]) > 0
@@ -968,7 +1056,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
     async def test_error_envelope_400_bad_request(self):
         """Status 400 Bad Request error envelope."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post("/v1/embeddings", json={"model": "test", "input": []})
             assert res.status_code == 400
             self._assert_valid_envelope(res.json(), expected_type="invalid_request_error")
@@ -976,7 +1066,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
     async def test_error_envelope_401_unauthorized(self):
         """Status 401 Unauthorized error envelope when master API key is required."""
         app = create_app(ServerConfig(master_api_key=SecretStr("vnt_secret_123")))
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # Without token
             res = await client.get("/v1/models")
             assert res.status_code == 401
@@ -994,7 +1086,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
         registry = WorkerRegistry()
         app.state.registry = registry
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # 1. Model not found
             res_model = await client.get("/v1/models/missing-model")
             assert res_model.status_code == 404
@@ -1009,7 +1103,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
     async def test_error_envelope_405_method_not_allowed(self):
         """Status 405 Method Not Allowed error envelope."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post("/v1/models")
             assert res.status_code == 405
             self._assert_valid_envelope(res.json())
@@ -1018,7 +1114,9 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
     async def test_error_envelope_422_unprocessable_entity(self):
         """Status 422 Unprocessable Entity error envelope on Pydantic validation failure."""
         app = create_app(ServerConfig())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             # Empty JSON payload missing required 'model' and 'messages'
             res = await client.post("/v1/chat/completions", json={})
             assert res.status_code == 422
@@ -1041,10 +1139,16 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
         worker = make_test_worker("sess_502", "rt_502", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/chat/completions",
-                json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": False},
+                json={
+                    "model": "llama3:latest",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": False,
+                },
             )
             assert res.status_code == 502
             self._assert_valid_envelope(res.json(), expected_type="server_error")
@@ -1058,10 +1162,16 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
         app.state.registry = registry
         app.state.dispatcher = dispatcher
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/chat/completions",
-                json={"model": "nonexistent-model", "messages": [{"role": "user", "content": "hi"}], "stream": False},
+                json={
+                    "model": "nonexistent-model",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": False,
+                },
             )
             assert res.status_code == 503
             self._assert_valid_envelope(res.json(), expected_type="service_unavailable")
@@ -1080,10 +1190,16 @@ class TestOpenAIErrorEnvelopesAcrossStatuses:
         worker = make_test_worker("sess_504", "rt_504", models=["llama3:latest"], ws=ws)
         await registry.register_session(worker)
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
             res = await client.post(
                 "/v1/chat/completions",
-                json={"model": "llama3:latest", "messages": [{"role": "user", "content": "hi"}], "stream": False},
+                json={
+                    "model": "llama3:latest",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": False,
+                },
             )
             assert res.status_code == 504
             self._assert_valid_envelope(res.json(), expected_type="timeout")

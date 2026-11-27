@@ -276,7 +276,7 @@ def run_command(
                     f"The URL '[yellow]{raw_server}[/yellow]' is decommissioned and no longer supported.\n"
                     "Please configure a valid self-hosted or dedicated server gateway URL:\n\n"
                     "  1. CLI option:        [bold white]viento run --server ws://localhost:8000/ws/runtime[/bold white]\n"
-                    "  2. Environment var:   [bold white]export VIENTO_SERVER_URL=\"ws://localhost:8000/ws/runtime\"[/bold white]\n"
+                    '  2. Environment var:   [bold white]export VIENTO_SERVER_URL="ws://localhost:8000/ws/runtime"[/bold white]\n'
                     "  3. Configuration:     [bold white]viento config set server_url ws://localhost:8000/ws/runtime[/bold white]\n"
                     "  4. Self-hosted:       [bold white]viento serve --port 8000[/bold white]",
                     title="[bold red]Decommissioned Gateway URL[/bold red]",
@@ -309,7 +309,7 @@ def run_command(
                 "A gateway URL is required to connect this worker node to the mesh network.\n"
                 "Please provide a server gateway URL using one of the following methods:\n\n"
                 "  1. [bold white]CLI option:[/bold white]        viento run --server wss://<gateway-host>/ws/runtime\n"
-                "  2. [bold white]Environment variable:[/bold white] export VIENTO_SERVER_URL=\"wss://<gateway-host>/ws/runtime\"\n"
+                '  2. [bold white]Environment variable:[/bold white] export VIENTO_SERVER_URL="wss://<gateway-host>/ws/runtime"\n'
                 "  3. [bold white]Configuration file:[/bold white]   viento config set server_url wss://<gateway-host>/ws/runtime\n"
                 "  4. [bold white]Self-hosted gateway:[/bold white]  viento serve --port 8000\n"
                 "                            (then connect: viento run --server ws://localhost:8000/ws/runtime)",
@@ -767,10 +767,14 @@ def doctor_command():
                 r = client.get(http_url)
                 if r.status_code == 200:
                     table.add_row(
-                        "Cloud Gateway", "[green]✔ PASS[/green]", f"Reachable at {effective_http_url}"
+                        "Cloud Gateway",
+                        "[green]✔ PASS[/green]",
+                        f"Reachable at {effective_http_url}",
                     )
                 else:
-                    table.add_row("Cloud Gateway", "[yellow]⚠ WARN[/yellow]", f"HTTP {r.status_code}")
+                    table.add_row(
+                        "Cloud Gateway", "[yellow]⚠ WARN[/yellow]", f"HTTP {r.status_code}"
+                    )
         except Exception as e:
             table.add_row("Cloud Gateway", "[red]✖ FAIL[/red]", f"Cannot connect to cloud: {e}")
 
@@ -894,7 +898,9 @@ def config_set(key: str, value: str):
         setattr(cfg, key, new_val)
 
     config_mgr.save_config(cfg)
-    console.print(f"[bold green]✔ Config updated:[/bold green] {key} = [yellow]{getattr(cfg, key)}[/yellow]")
+    console.print(
+        f"[bold green]✔ Config updated:[/bold green] {key} = [yellow]{getattr(cfg, key)}[/yellow]"
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -1024,6 +1030,7 @@ def stop_command(force: bool):
         console.print(f"[bold red]Failed to stop process {pid}: {exc}[/bold red]")
     finally:
         config_mgr.update_runtime_state(status="stopped", active_api_key=None, pid=None)
+
 
 # -----------------------------------------------------------------------------
 # Register Server Gateway Commands (serve, gateway)

@@ -191,9 +191,7 @@ def test_client_headers_and_init():
 
 
 def test_async_client_headers_and_init():
-    async_client = AsyncVientoClient(
-        base_url="http://localhost:8000", api_key="vnt_tmp_123"
-    )
+    async_client = AsyncVientoClient(base_url="http://localhost:8000", api_key="vnt_tmp_123")
     assert async_client.api_key == "vnt_tmp_123"
     headers = async_client._headers()
     assert "Authorization" in headers
@@ -466,9 +464,13 @@ def test_normalize_server_url_invalid():
         normalize_server_url("https://:443")
 
     # Rogue non-hierarchical URIs (Audit Finding 3)
-    with pytest.raises(ValueError, match="non-hierarchical|invalid host:port|Invalid URL scheme|requires '://'"):
+    with pytest.raises(
+        ValueError, match="non-hierarchical|invalid host:port|Invalid URL scheme|requires '://'"
+    ):
         normalize_server_url("javascript:alert(1)")
-    with pytest.raises(ValueError, match="non-hierarchical|invalid host:port|Invalid URL scheme|requires '://'"):
+    with pytest.raises(
+        ValueError, match="non-hierarchical|invalid host:port|Invalid URL scheme|requires '://'"
+    ):
         normalize_server_url("data:text/html")
     with pytest.raises(ValueError, match="non-hierarchical|invalid host:port|Invalid URL scheme"):
         normalize_server_url("::::")
@@ -594,6 +596,7 @@ async def test_scheduler_embedding_job_execution():
 # Client URL validation and configuration unit tests
 # =============================================================================
 
+
 @pytest.mark.parametrize("client_cls", [VientoClient, AsyncVientoClient])
 @pytest.mark.parametrize(
     "render_url",
@@ -695,4 +698,3 @@ def test_cli_config_set_server_url_validation(tmp_path, monkeypatch):
     cfg = test_cm.load_config()
     assert cfg.server_url == "ws://localhost:8000/ws/runtime"
     assert cfg.http_url == "http://localhost:8000"
-

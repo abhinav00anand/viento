@@ -8,6 +8,8 @@ Covers:
 - Dynamic Model Indexing Across Multi-Worker Mesh
 """
 
+from __future__ import annotations
+
 import time
 import uuid
 
@@ -333,7 +335,12 @@ class TestTier3Interactions:
                 type=FrameType.JOB_COMPLETE,
                 job_id="job_exec_1",
                 request_id="req_exec_1",
-                payload={"finish_reason": "stop", "prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12},
+                payload={
+                    "finish_reason": "stop",
+                    "prompt_tokens": 10,
+                    "completion_tokens": 2,
+                    "total_tokens": 12,
+                },
             ),
         )
 
@@ -347,7 +354,11 @@ class TestTier3Interactions:
             worker,
             "job_cancel_1",
             "req_cancel_1",
-            JobRequestPayload(model="llama3:latest", messages=[{"role": "user", "content": "Cancel me"}], stream=True),
+            JobRequestPayload(
+                model="llama3:latest",
+                messages=[{"role": "user", "content": "Cancel me"}],
+                stream=True,
+            ),
         )
         cancelled = await dispatcher.cancel_job("job_cancel_1", reason="client_disconnected")
         assert cancelled is True
@@ -359,4 +370,3 @@ class TestTier3Interactions:
         assert last_sent.type == FrameType.CANCEL_JOB
         assert last_sent.job_id == "job_cancel_1"
         assert last_sent.payload["reason"] == "client_disconnected"
-

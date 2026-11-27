@@ -113,9 +113,7 @@ def find_cloudflared_binary() -> Optional[Path]:
     # 2. Local Viento bin directory
     viento_bin = Path.home() / ".viento" / "bin"
     candidate = viento_bin / ("cloudflared.exe" if sys.platform == "win32" else "cloudflared")
-    if candidate.is_file() and (
-        sys.platform == "win32" or os.access(candidate, os.X_OK)
-    ):
+    if candidate.is_file() and (sys.platform == "win32" or os.access(candidate, os.X_OK)):
         return candidate
 
     return None
@@ -208,7 +206,9 @@ def ensure_cloudflared(auto_install: bool = False) -> Path:
         )
         try:
             confirm = (
-                console.input("[bold cyan]Download and install cloudflared now? [Y/n]: [/bold cyan]")
+                console.input(
+                    "[bold cyan]Download and install cloudflared now? [Y/n]: [/bold cyan]"
+                )
                 .strip()
                 .lower()
             )

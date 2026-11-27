@@ -215,7 +215,9 @@ class TestPipeBufferDrainageStress:
         fake_binary.write_text("mock")
 
         # Generate 4,000 lines of 64 bytes = 256KB of data
-        lines = [b"2026-11-03 INF Tunnel active at https://stream-drain-test-123.trycloudflare.com\n"]
+        lines = [
+            b"2026-11-03 INF Tunnel active at https://stream-drain-test-123.trycloudflare.com\n"
+        ]
         for i in range(4000):
             lines.append((f"2026-11-03 INF line {i:05d} " + "X" * 40 + "\n").encode("utf-8"))
         lines.append(b"")
@@ -409,7 +411,9 @@ class TestCLIIsolationAndMissingDeps:
             "assert 'fastapi' in res.output.lower()\n"
         )
         proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-        assert proc.returncode == 0, f"Process failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+        assert (
+            proc.returncode == 0
+        ), f"Process failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
 
     def test_cli_serve_auto_generates_master_key_for_tunnel(self):
         """
@@ -419,7 +423,9 @@ class TestCLIIsolationAndMissingDeps:
         runner = CliRunner()
         with patch.dict(os.environ, {}, clear=True):
             with patch("viento.server.cli._check_server_dependencies"):
-                with patch("viento.server.cli._run_gateway_with_tunnel", new_callable=AsyncMock) as mock_run:
+                with patch(
+                    "viento.server.cli._run_gateway_with_tunnel", new_callable=AsyncMock
+                ) as mock_run:
                     # We invoke serve with --tunnel
                     res = runner.invoke(cli, ["serve", "--tunnel", "--port", "8999"])
                     assert res.exit_code == 0

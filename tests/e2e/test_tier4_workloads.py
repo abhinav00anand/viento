@@ -120,7 +120,9 @@ class TestTier4Workloads:
                 event_data = {
                     "id": job_id,
                     "object": "chat.completion.chunk",
-                    "choices": [{"index": 0, "delta": {"content": delta_content}, "finish_reason": None}],
+                    "choices": [
+                        {"index": 0, "delta": {"content": delta_content}, "finish_reason": None}
+                    ],
                 }
                 sse_events.append(f"data: {event_data}\n\n")
             elif frame.type == FrameType.JOB_COMPLETE:

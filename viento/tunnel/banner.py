@@ -122,7 +122,7 @@ def print_standalone_banner(
         f"curl {tunnel_info.openai_url}/chat/completions \\\n"
         f'  -H "Authorization: Bearer {api_key}" \\\n'
         f'  -H "Content-Type: application/json" \\\n'
-        f"  -d '{{\"model\": \"{first_model}\", \"messages\": [{{\"role\": \"user\", \"content\": \"Hello!\"}}]}}'"
+        f'  -d \'{{"model": "{first_model}", "messages": [{{"role": "user", "content": "Hello!"}}]}}\''
     )
 
     help_text = (

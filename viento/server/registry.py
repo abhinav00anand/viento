@@ -112,7 +112,9 @@ class WorkerSession:
         stamps session_id, and transmits JSON serialized envelope over the active WebSocket.
         """
         if not self.websocket:
-            raise RuntimeError(f"Cannot send envelope: session {self.session_id} has no active websocket")
+            raise RuntimeError(
+                f"Cannot send envelope: session {self.session_id} has no active websocket"
+            )
 
         async with self._send_lock:
             envelope.sequence = self.seq_outgoing

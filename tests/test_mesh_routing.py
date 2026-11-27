@@ -56,6 +56,7 @@ from viento.server.router import RequestDispatcher
 # Adversarial Test Doubles
 # =============================================================================
 
+
 class AdversarialMockWebSocket:
     """
     Mock WebSocket simulating Starlette WebSocket with configurable network delay,
@@ -121,7 +122,10 @@ def create_test_worker(
         runtime_name=node_name,
         websocket=ws or AdversarialMockWebSocket(),
         hardware=HardwareSpecs(gpu_name="RTX 4090", vram_total_mb=24576),
-        models=[ModelInfo(id=m, name=m, status="ready", max_concurrency=max_concurrency) for m in supported],
+        models=[
+            ModelInfo(id=m, name=m, status="ready", max_concurrency=max_concurrency)
+            for m in supported
+        ],
         supported_models=supported,
         connected_at=conn_time,
         last_heartbeat=now,
@@ -134,6 +138,7 @@ def create_test_worker(
 # =============================================================================
 # Test Suite 1: Least-Active-Jobs (LAJ) Under Saturation
 # =============================================================================
+
 
 class TestLeastActiveJobsUnderSaturation:
     """Stress tests LAJ routing policy, FIFO tie-breaking, and capacity saturation."""
@@ -303,7 +308,9 @@ class TestLeastActiveJobsUnderSaturation:
         registry = WorkerRegistry()
         dispatcher = RequestDispatcher(registry=registry)
 
-        w1 = create_test_worker("s1", "rt1", models=["nomic-embed-text"], max_concurrency=1, active_jobs=1)
+        w1 = create_test_worker(
+            "s1", "rt1", models=["nomic-embed-text"], max_concurrency=1, active_jobs=1
+        )
         await registry.register_session(w1)
 
         with pytest.raises(HTTPException) as exc_info:
@@ -360,6 +367,7 @@ class TestLeastActiveJobsUnderSaturation:
 # =============================================================================
 # Test Suite 2: Sequence Monotonicity Under Concurrent Writes
 # =============================================================================
+
 
 class TestSequenceMonotonicityUnderConcurrentWrites:
     """Stress tests thread/async safety and strict monotonic sequence numbering."""
@@ -503,6 +511,7 @@ class TestSequenceMonotonicityUnderConcurrentWrites:
 # Test Suite 3: Worker Disconnect / Crash Mid-Stream Failover
 # =============================================================================
 
+
 class TestWorkerDisconnectMidStreamRecovery:
     """Stress tests mid-stream reverse tunnel disconnections and zero-leak failover."""
 
@@ -626,7 +635,9 @@ class TestWorkerDisconnectMidStreamRecovery:
         dispatcher = RequestDispatcher(registry=registry, job_timeout=120.0)
 
         ws = AdversarialMockWebSocket()
-        worker = create_test_worker("s_emb_crash", "rt_emb_crash", models=["nomic-embed-text"], ws=ws)
+        worker = create_test_worker(
+            "s_emb_crash", "rt_emb_crash", models=["nomic-embed-text"], ws=ws
+        )
         await registry.register_session(worker)
 
         start_time = time.time()
@@ -670,8 +681,12 @@ class TestWorkerDisconnectMidStreamRecovery:
 
         ws_a = AdversarialMockWebSocket()
         ws_b = AdversarialMockWebSocket()
-        worker_a = create_test_worker("s_a", "rt_a", models=["llama3:latest"], max_concurrency=20, ws=ws_a)
-        worker_b = create_test_worker("s_b", "rt_b", models=["mistral:7b"], max_concurrency=20, ws=ws_b)
+        worker_a = create_test_worker(
+            "s_a", "rt_a", models=["llama3:latest"], max_concurrency=20, ws=ws_a
+        )
+        worker_b = create_test_worker(
+            "s_b", "rt_b", models=["mistral:7b"], max_concurrency=20, ws=ws_b
+        )
 
         await registry.register_session(worker_a)
         await registry.register_session(worker_b)
@@ -754,6 +769,7 @@ class TestWorkerDisconnectMidStreamRecovery:
 # =============================================================================
 # Test Suite 4: Worker Registration Churn & Capacity Counters
 # =============================================================================
+
 
 class TestWorkerRegistrationChurn:
     """Stress tests dynamic registration, heartbeats, deregistrations, and capacity integrity."""
@@ -863,7 +879,9 @@ class TestWorkerRegistrationChurn:
         w_active_2 = create_test_worker("s_act2", "rt_act2", models=["model-shared"])
         w_active_2.last_heartbeat = now - 44.9  # Silent 44.9s (alive, edge)
 
-        w_stale_1 = create_test_worker("s_stl1", "rt_stl1", models=["model-shared", "model-exclusive"])
+        w_stale_1 = create_test_worker(
+            "s_stl1", "rt_stl1", models=["model-shared", "model-exclusive"]
+        )
         w_stale_1.last_heartbeat = now - 45.1  # Silent 45.1s (expired)
 
         w_stale_2 = create_test_worker("s_stl2", "rt_stl2", models=["model-shared"])
